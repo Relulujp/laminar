@@ -35,38 +35,21 @@ jobs:
           cargo test --manifest-path src-tauri/Cargo.toml --no-default-features
           cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --all-targets -- -D warnings
 
-      - name: Build standalone launcher (start.exe) and elevated-worker sidecar
+      - name: Build elevated-worker sidecar for Tauri Desktop GUI bundle
         run: |
-          cargo build --release --target x86_64-pc-windows-msvc -p optimizer-cli -p elevated-worker
-          New-Item -ItemType Directory -Force -Path dist/lite | Out-Null
-          Copy-Item target/x86_64-pc-windows-msvc/release/start.exe dist/lite/start.exe -Force
+          cargo build --release --target x86_64-pc-windows-msvc -p elevated-worker -p optimizer-cli
           New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
           Copy-Item `
             target/x86_64-pc-windows-msvc/release/elevated-worker.exe `
             src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe -Force
 
-      - name: Verify zero Windows Defender heuristic detections before signing
+      - name: Verify zero Windows Defender heuristic detections on sidecar before signing
         run: |
           $mp = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
           if (Test-Path $mp) {
-            & $mp -Scan -ScanType 3 -File (Resolve-Path dist/lite/start.exe).Path -DisableRemediation
-            if ($LASTEXITCODE -ne 0) { throw "Windows Defender flagged dist/lite/start.exe" }
             & $mp -Scan -ScanType 3 -File (Resolve-Path src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe).Path -DisableRemediation
             if ($LASTEXITCODE -ne 0) { throw "Windows Defender flagged elevated-worker sidecar" }
           }
-
-      - name: Sign standalone start.exe with Azure Trusted Signing
-        if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
-        uses: azure/trusted-signing-action@v0.5.1
-        with:
-          endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
-          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
-          files-folder: dist/lite
-          files-folder-filter: exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
 
       - name: Sign elevated-worker sidecar with Azure Trusted Signing
         if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
@@ -81,13 +64,12 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Compute post-signature sidecar SHA-256 and build Tauri v2 Desktop GUI (start.exe)
+      - name: Compute post-signature sidecar SHA-256 and build Tauri v2 WebView2 Desktop GUI (start.exe + NSIS/MSI)
         run: |
-          cargo install tauri-cli --version "^2.0.0" --locked
           $hash = (Get-FileHash src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "Pinned elevated-worker SHA-256: $hash"
           $env:CREATOR_OPT_WORKER_SHA256 = $hash
-          cargo tauri build --target x86_64-pc-windows-msvc
+          npx --yes @tauri-apps/cli@^2.0.0 build --target x86_64-pc-windows-msvc
 
       - name: Sign Tauri Desktop GUI start.exe when Azure Trusted Signing is configured
         if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
@@ -103,7 +85,7 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Package zero-scatter single-folder portable ZIP archives and verify structure
+      - name: Package WebView2 Desktop GUI zero-scatter portable ZIP and installers
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
@@ -113,11 +95,12 @@ jobs:
             $pkg = Join-Path $tmp "Laminar"
             New-Item -ItemType Directory -Force -Path $pkg | Out-Null
             Copy-Item $ExePath (Join-Path $pkg "start.exe") -Force
+            Copy-Item "LICENSE" (Join-Path $pkg "LICENSE") -Force
             $readme = @(
-              "Laminar ($Label) - Relulu.jp",
+              "Laminar v1.0.0 ($Label) - Relulu.jp",
               "",
-              "このフォルダ内の start.exe をダブルクリックするだけで起動します。",
-              "インストール不要・内部フォルダ散乱なしのポータブル構成です。"
+              "このフォルダ内の start.exe をダブルクリックするだけで WebView2 デスクトップ画面が起動します。",
+              "インストール不要・内部フォルダ散乱なしの単一フォルダ構成です。"
             )
             [System.IO.File]::WriteAllLines((Join-Path $pkg "README.txt"), $readme, [System.Text.UTF8Encoding]::new($false))
             [System.IO.Compression.ZipFile]::CreateFromDirectory($tmp, $OutZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
@@ -139,13 +122,13 @@ jobs:
 
           $guiExe = @(
             "src-tauri/target/x86_64-pc-windows-msvc/release/start.exe",
+            "src-tauri/target/x86_64-pc-windows-msvc/release/Laminar.exe",
             "target/x86_64-pc-windows-msvc/release/start.exe"
           ) | Where-Object { Test-Path $_ } | Select-Object -First 1
           if ($null -eq $guiExe) {
-            throw "Tauri GUI start.exe not found after cargo tauri build"
+            throw "Tauri WebView2 GUI start.exe not found after tauri build"
           }
-          Build-CleanZip $guiExe "release-assets/Laminar-v1.0.0-windows-x64.zip" "Desktop GUI Edition"
-          Build-CleanZip "dist/lite/start.exe" "release-assets/Laminar-v1.0.0-windows-x64-lite.zip" "Lightweight Console & CLI Edition"
+          Build-CleanZip $guiExe "release-assets/Laminar-v1.0.0-windows-x64.zip" "WebView2 Desktop GUI Edition"
 
           Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle" -Recurse -Include *.exe,*.msi -ErrorAction SilentlyContinue |
             ForEach-Object { Copy-Item $_.FullName (Join-Path "release-assets" $_.Name) -Force }
@@ -168,9 +151,20 @@ jobs:
           name: Laminar-windows-x64
           path: release-assets/*
 
-      - name: Publish GitHub Release on version tags
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Remove legacy CLI-only lite ZIP if present on Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ("${{ github.ref }}".StartsWith("refs/tags/v")) { "${{ github.ref_name }}" } else { "v1.0.0" }
+          gh release delete-asset $tag Laminar-v1.0.0-windows-x64-lite.zip --yes 2>$null
+          $global:LASTEXITCODE = 0
+
+      - name: Publish WebView2 Desktop GUI assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: Laminar v1.0.0
           files: release-assets/*
           generate_release_notes: true
