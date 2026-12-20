@@ -1,4 +1,4 @@
-/* Creator PC Optimizer v1.0 — Frontend Controller & Deterministic Browser Simulator
+/* Laminar v1.0 — Frontend Controller & Deterministic Browser Simulator
    Zero inline `style="..."` mutations (100% strict CSP `style-src 'self'`),
    Zero decorative arrows, zero zero-padded counters, plain beginner-safe Japanese. */
 (function () {

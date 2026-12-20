@@ -28,6 +28,6 @@ pub fn run() {
         .run(tauri::generate_context!());
 
     if let Err(err) = app_result {
-        eprintln!("Creator PC Optimizer Tauri runtime error: {err}");
+        eprintln!("Laminar Tauri runtime error: {err}");
     }
 }

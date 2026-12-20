@@ -1,6 +1,6 @@
-# Creator PC Optimizer v1.0 — 最適化ルール根拠と安全不変条件
+# Laminar v1.0 — 最適化ルール根拠と安全不変条件
 
-本書は `Creator PC Optimizer v1.0` が採用するすべての設定変更ルール、あえて実行しない危険な俗説チューニングの棄却理由、および Windows セキュリティ（Microsoft Defender / SmartScreen / UCPD）と一切競合しないアーキテクチャ境界を定義する。
+本書は `Laminar v1.0` が採用するすべての設定変更ルール、あえて実行しない危険な俗説チューニングの棄却理由、および Windows セキュリティ（Microsoft Defender / SmartScreen / UCPD）と一切競合しないアーキテクチャ境界を定義する。
 
 ## 1. 無意味な「高パフォーマンス」固定を排したナチュラル性能設計
 
@@ -40,5 +40,5 @@ Windows の初期状態で有効になっている機能のうち、日常操作
 
 1. **`powershell.exe` / `cmd.exe` / `wmic.exe` / `reg.exe` / `fsutil.exe` 呼び出しゼロ**: レジストリ・電源・ファイル操作はすべてインプロセスの Win32 / COM API（`advapi32.dll`, `powrprof.dll`, `shell32.dll`, `srclient.dll`）で完結させ、TCP 自動チューニング修復時のみ `C:\Windows\System32\netsh.exe` を絶対パスで呼び出す。
 2. **`SOFTWARE\Policies` および Defender 領域のハードブロック**: `ActionOp` の閉じた列挙型に存在しないだけでなく、`win-platform` のレジストリ書き込み関数自体が `software\policies` および `windows defender` を含むパスを実行時に拒否する。`WinDefend`, `SecurityHealthService`, `mpssvc` は保護サービス一覧に固定されており、`UCPD.sys` 監視対象（`TaskbarDa`, `UserChoice`）にも一切触れない。
-3. **既定で UAC ゼロ動作（`asInvoker`）**: アプリ本体と CLI は常に一般ユーザー権限（`asInvoker`）で起動し、「管理者許可なしで整理・軽量化のみ」では昇格プロセスを一切起動せず `%LOCALAPPDATA%\CreatorPcOptimizer\journals` とごみ箱移動だけで完結する。システム設定を含む一括適用時のみ、SHA-256 ハッシュと親プロセス PID・SDDL 名前付きパイプを検証したオンデマンド昇格を実行し、完了後ただちに終了する（常駐ゼロ・`Run` キー登録ゼロ）。
-4. **正規 PE メタデータ・非圧縮ビルド・Defender 事前スキャン**: `Cargo.toml` で `strip = "none"`, `panic = "unwind"` を維持してパッカー誤認を防ぎ、`build.rs` で正規 `VS_VERSION_INFO`（`CompanyName = "Relulu.jp"`, `ProductName = "Creator PC Optimizer"`）を埋め込み、`Build-Windows.ps1` と GitHub Actions で `MpCmdRun.exe -Scan -ScanType 3` による事前スキャンと Azure Trusted Signing 署名を通す構成としている。
+3. **既定で UAC ゼロ動作（`asInvoker`）**: アプリ本体と CLI は常に一般ユーザー権限（`asInvoker`）で起動し、「管理者許可なしで整理・軽量化のみ」では昇格プロセスを一切起動せず `%LOCALAPPDATA%\Laminar\journals` とごみ箱移動だけで完結する。システム設定を含む一括適用時のみ、SHA-256 ハッシュと親プロセス PID・SDDL 名前付きパイプを検証したオンデマンド昇格を実行し、完了後ただちに終了する（常駐ゼロ・`Run` キー登録ゼロ）。
+4. **正規 PE メタデータ・非圧縮ビルド・Defender 事前スキャン**: `Cargo.toml` で `strip = "none"`, `panic = "unwind"` を維持してパッカー誤認を防ぎ、`build.rs` で正規 `VS_VERSION_INFO`（`CompanyName = "Relulu.jp"`, `ProductName = "Laminar"`）を埋め込み、`Build-Windows.ps1` と GitHub Actions で `MpCmdRun.exe -Scan -ScanType 3` による事前スキャンと Azure Trusted Signing 署名を通す構成としている。

@@ -1,11 +1,11 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Relulu.jp Creator PC Optimizer v1.0 — 1-command Windows release builder, zero-scatter ZIP packager & Defender verifier.
+  Relulu.jp Laminar v1.0 — 1-command Windows release builder, zero-scatter ZIP packager & Defender verifier.
   Builds `start.exe` (both Tauri v2 Desktop GUI and lightweight single-file edition),
   preserves PE symbol/unwind structure (`strip = "none"`), runs Windows Defender
   pre-ship verification (`MpCmdRun.exe -Scan -ScanType 3`), and packages single-root-folder
-  portable ZIP archives (`Creator-PC-Optimizer/start.exe`) that never scatter files or internal folders on extraction.
+  portable ZIP archives (`Laminar/start.exe`) that never scatter files or internal folders on extraction.
 #>
 [CmdletBinding()]
 param(
@@ -48,14 +48,14 @@ function New-ZeroScatterReleaseZip {
         [Parameter(Mandatory = $true)][string]$EditionLabel
     )
     $StageParent = Join-Path ([System.IO.Path]::GetTempPath()) ("cpo_pkg_" + [System.Guid]::NewGuid().ToString('N'))
-    $RootFolderName = 'Creator-PC-Optimizer'
+    $RootFolderName = 'Laminar'
     $PackageDir = Join-Path $StageParent $RootFolderName
     New-Item -ItemType Directory -Force -Path $PackageDir | Out-Null
 
     try {
         Copy-Item -Path $StartExeSource -Destination (Join-Path $PackageDir 'start.exe') -Force
         $ReadmeLines = @(
-            "Creator PC Optimizer v1.0.0 ($EditionLabel) - Relulu.jp",
+            "Laminar v1.0.0 ($EditionLabel) - Relulu.jp",
             "",
             "【起動方法】",
             "このフォルダ内の start.exe をダブルクリックするだけで起動します。",
@@ -79,7 +79,7 @@ function New-ZeroScatterReleaseZip {
             $false
         )
 
-        # Verify single enclosing root directory and zero nested subfolders inside Creator-PC-Optimizer/
+        # Verify single enclosing root directory and zero nested subfolders inside Laminar/
         $Archive = [System.IO.Compression.ZipFile]::OpenRead($ZipDestination)
         try {
             $Entries = @($Archive.Entries | Where-Object { $_.FullName -ne '' })
@@ -134,7 +134,7 @@ try {
     Copy-Item 'target/x86_64-pc-windows-msvc/release/start.exe' $LiteExe -Force
     Invoke-DefenderFileScan -FilePath $LiteExe
 
-    $LiteZip = Join-Path $DistDir 'Creator-PC-Optimizer-v1.0.0-windows-x64-lite.zip'
+    $LiteZip = Join-Path $DistDir 'Laminar-v1.0.0-windows-x64-lite.zip'
     New-ZeroScatterReleaseZip -StartExeSource $LiteExe -ZipDestination $LiteZip -EditionLabel 'Lightweight Console & CLI Edition'
     Invoke-DefenderFileScan -FilePath $LiteZip
     $LiteHash = (Get-FileHash $LiteZip -Algorithm SHA256).Hash.ToLower()
@@ -171,7 +171,7 @@ try {
     $GuiBin = 'src-tauri/target/x86_64-pc-windows-msvc/release/start.exe'
     if (Test-Path $GuiBin) {
         Invoke-DefenderFileScan -FilePath $GuiBin
-        $PortableGuiZip = Join-Path $DistDir 'Creator-PC-Optimizer-v1.0.0-windows-x64.zip'
+        $PortableGuiZip = Join-Path $DistDir 'Laminar-v1.0.0-windows-x64.zip'
         New-ZeroScatterReleaseZip -StartExeSource $GuiBin -ZipDestination $PortableGuiZip -EditionLabel 'Desktop GUI Edition'
         Invoke-DefenderFileScan -FilePath $PortableGuiZip
         $GuiZipHash = (Get-FileHash $PortableGuiZip -Algorithm SHA256).Hash.ToLower()

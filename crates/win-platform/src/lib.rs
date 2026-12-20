@@ -1,7 +1,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(clippy::unwrap_used)]
 
-//! Platform abstraction and Win32/COM boundary crate for `creator-pc-optimizer`.
+//! Platform abstraction and Win32/COM boundary crate for `laminar`.
 //!
 //! All Win32/COM `unsafe` calls are isolated inside `#[cfg(target_os = "windows")]`
 //! submodules with explicit `// SAFETY:` invariants, zero PowerShell/CMD/WMIC/fsutil

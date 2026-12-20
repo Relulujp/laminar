@@ -2,7 +2,7 @@
 #![deny(clippy::unwrap_used)]
 
 //! Deterministic rule engine, PC build profiler, and 4-layer creator protection fence for
-//! `creator-pc-optimizer`.
+//! `laminar`.
 
 pub mod creator_fence;
 pub mod hardware_match;

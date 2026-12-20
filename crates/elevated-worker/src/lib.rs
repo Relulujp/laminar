@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used)]
 
-//! Transactional execution engine and shared coordinator for Creator PC Optimizer v1.0.
+//! Transactional execution engine and shared coordinator for Laminar v1.0.
 //!
 //! Enforces strict write-ahead rollback journaling, worker-side TOCTOU creator
 //! preflight re-verification, soft-fail system restore point creation, planned
@@ -220,7 +220,7 @@ fn execute_apply_plan<B: PlatformBackend, S: EventSink>(
         })?;
         None
     } else {
-        match backend.create_restore_point(&format!("Creator PC Optimizer ({})", plan.tx_id)) {
+        match backend.create_restore_point(&format!("Laminar ({})", plan.tx_id)) {
             Ok(seq) => {
                 sink.emit(WorkerEvent::RestorePointCreated {
                     sequence_number: seq,

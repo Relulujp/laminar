@@ -14,10 +14,10 @@ const AS_INVOKER_START_MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" 
   <assemblyIdentity
     version="1.0.0.0"
     processorArchitecture="*"
-    name="Relulu.CreatorPcOptimizer.Launcher"
+    name="Relulu.Laminar.Launcher"
     type="win32"
   />
-  <description>Relulu.jp Creator PC Optimizer Launcher and CLI</description>
+  <description>Relulu.jp Laminar Launcher and CLI</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -53,12 +53,12 @@ BEGIN
         BLOCK "041104b0"
         BEGIN
             VALUE "CompanyName", "Relulu.jp\0"
-            VALUE "FileDescription", "Creator PC Optimizer Launcher\0"
+            VALUE "FileDescription", "Laminar Launcher\0"
             VALUE "FileVersion", "1.0.0.0\0"
             VALUE "InternalName", "start.exe\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Relulu.jp\0"
             VALUE "OriginalFilename", "start.exe\0"
-            VALUE "ProductName", "Creator PC Optimizer\0"
+            VALUE "ProductName", "Laminar\0"
             VALUE "ProductVersion", "1.0.0.0\0"
         END
     END

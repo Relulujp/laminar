@@ -681,7 +681,7 @@ impl PlatformBackend for SimulatedWindowsBackend {
             written.to_string_lossy().into_owned()
         } else {
             format!(
-                r"C:\ProgramData\CreatorPcOptimizer\journals\{}.json",
+                r"C:\ProgramData\Laminar\journals\{}.json",
                 journal.tx_id
             )
         };

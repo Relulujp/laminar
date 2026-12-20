@@ -1,35 +1,35 @@
 //! Live Windows 10/11 [`PlatformBackend`] implementation (`LiveWindowsBackend`)
 //! wiring real Win32 Registry, `GetSystemTimes` live CPU telemetry, `powrprof.dll`,
-//! `srclient.dll`, `IFileOperation`, `%ProgramData%\CreatorPcOptimizer\journals` (system),
-//! and `%LOCALAPPDATA%\CreatorPcOptimizer\journals` (zero-UAC user-only) atomic journal storage.
+//! `srclient.dll`, `IFileOperation`, `%ProgramData%\Laminar\journals` (system),
+//! and `%LOCALAPPDATA%\Laminar\journals` (zero-UAC user-only) atomic journal storage.
 
 use std::path::PathBuf;
 
-/// Returns the canonical system rollback journal directory (`%ProgramData%\CreatorPcOptimizer\journals`).
+/// Returns the canonical system rollback journal directory (`%ProgramData%\Laminar\journals`).
 #[must_use]
 pub fn default_journal_directory() -> PathBuf {
     if let Some(prog_data) = std::env::var_os("ProgramData") {
         PathBuf::from(prog_data)
-            .join("CreatorPcOptimizer")
+            .join("Laminar")
             .join("journals")
     } else {
         std::env::temp_dir()
-            .join("CreatorPcOptimizer")
+            .join("Laminar")
             .join("journals")
     }
 }
 
-/// Returns the user-writable rollback journal directory (`%LOCALAPPDATA%\CreatorPcOptimizer\journals`)
+/// Returns the user-writable rollback journal directory (`%LOCALAPPDATA%\Laminar\journals`)
 /// used for zero-UAC user-scoped operations.
 #[must_use]
 pub fn default_user_journal_directory() -> PathBuf {
     if let Some(local_appdata) = std::env::var_os("LOCALAPPDATA") {
         PathBuf::from(local_appdata)
-            .join("CreatorPcOptimizer")
+            .join("Laminar")
             .join("journals")
     } else {
         std::env::temp_dir()
-            .join("CreatorPcOptimizer")
+            .join("Laminar")
             .join("user-journals")
     }
 }

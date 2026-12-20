@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used)]
 
-//! `start` (`start.exe`) — Relulu.jp Creator PC Optimizer v1.0 single-binary launcher & CLI.
+//! `start` (`start.exe`) — Relulu.jp Laminar v1.0 single-binary launcher & CLI.
 //!
 //! Launches an interactive 1-key menu when double-clicked (`start.exe`),
 //! runs zero-privilege PC build recognition (`start.exe scan`),
@@ -279,7 +279,7 @@ fn parse_cli_args(args: &[String]) -> Result<CliCommand, String> {
 fn print_help() {
     println!(
         "\
-start.exe {ver} — Relulu.jp Creator PC Optimizer (かんたん安全最適化・単一バイナリ)
+start.exe {ver} — Relulu.jp Laminar (かんたん安全最適化・単一バイナリ)
 
 使い方 (エクスプローラーでは start.exe をダブルクリックするだけで対話メニューが起動):
   .\\start.exe                 PCビルド診断を実行し、対話端末では1キー操作メニューを起動
@@ -327,7 +327,7 @@ fn print_scan_human(scan: &SystemScanResponse) {
     };
 
     println!(
-        "Creator PC Optimizer v{} [Relulu.jp] — {}",
+        "Laminar v{} [Relulu.jp] — {}",
         env!("CARGO_PKG_VERSION"),
         level_ja
     );
@@ -576,7 +576,7 @@ fn execute_cli_command<B: PlatformBackend>(
         }
         CliCommand::Version => {
             println!(
-                "start.exe {} (Creator PC Optimizer / protocol v{})",
+                "start.exe {} (Laminar / protocol v{})",
                 env!("CARGO_PKG_VERSION"),
                 ipc_contract::PROTOCOL_VERSION
             );

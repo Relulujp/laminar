@@ -16,10 +16,10 @@ const REQUIRE_ADMIN_MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" sta
   <assemblyIdentity
     version="1.0.0.0"
     processorArchitecture="*"
-    name="Relulu.CreatorPcOptimizer.ElevatedWorker"
+    name="Relulu.Laminar.ElevatedWorker"
     type="win32"
   />
-  <description>Creator PC Optimizer On-Demand Transactional Elevated Worker</description>
+  <description>Laminar On-Demand Transactional Elevated Worker</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -55,12 +55,12 @@ BEGIN
         BLOCK "041104b0"
         BEGIN
             VALUE "CompanyName", "Relulu.jp\0"
-            VALUE "FileDescription", "Creator PC Optimizer Transactional Elevated Worker\0"
+            VALUE "FileDescription", "Laminar Transactional Elevated Worker\0"
             VALUE "FileVersion", "1.0.0.0\0"
             VALUE "InternalName", "elevated-worker.exe\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Relulu.jp\0"
             VALUE "OriginalFilename", "elevated-worker.exe\0"
-            VALUE "ProductName", "Creator PC Optimizer\0"
+            VALUE "ProductName", "Laminar\0"
             VALUE "ProductVersion", "1.0.0.0\0"
         END
     END
@@ -90,8 +90,8 @@ fn main() {
 
     let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
     if target_env == "msvc" {
-       println!("cargo:rustc-link-arg-bins=/MANIFESTUAC:NO");
-      println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
+        println!("cargo:rustc-link-arg-bins=/MANIFESTUAC:NO");
+        println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
         println!(
             "cargo:rustc-link-arg-bins=/MANIFESTINPUT:{}",
             manifest_path.display()

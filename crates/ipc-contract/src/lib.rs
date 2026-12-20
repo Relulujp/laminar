@@ -1046,7 +1046,7 @@ mod tests {
                 reason: "ERROR_SERVICE_DISABLED (1058)".to_string(),
             },
             WorkerEvent::JournalPersisted {
-                path: r"C:\ProgramData\CreatorPcOptimizer\journals\tx-20261220-1.json".to_string(),
+                path: r"C:\ProgramData\Laminar\journals\tx-20261220-1.json".to_string(),
             },
             WorkerEvent::StepCompleted {
                 index: 0,

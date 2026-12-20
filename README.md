@@ -1,11 +1,11 @@
-# Creator PC Optimizer v1.0
+# Laminar v1.0
 
 PC 設定に詳しくない初心者からイラスト・Live2D・動画・音楽制作者・ゲーマーまで、**自分の PC ビルド構成を一目で把握し、無理な「高パフォーマンス」固定に頼らずパーツ本来の性能をナチュラルに発揮させる** Windows 10 / Windows 11 向けオープンソース最適化ツールである。
 
 ## かんたん起動方法（`start.exe` をダブルクリックするだけ）
 
-1. Releases から `Creator-PC-Optimizer-windows-x64.zip`（デスクトップ画面版）または `Creator-PC-Optimizer-windows-x64-lite.zip`（軽量コンソール & CLI 版）をダウンロードして展開する。
-2. 展開すると **`Creator-PC-Optimizer` という 1 つのフォルダだけ**が作られ、内部に複数のサブフォルダや DLL が飛び散ることはない（中身は `start.exe` と `README.txt` のみ）。
+1. Releases から `Laminar-windows-x64.zip`（デスクトップ画面版）または `Laminar-windows-x64-lite.zip`（軽量コンソール & CLI 版）をダウンロードして展開する。
+2. 展開すると **`Laminar` という 1 つのフォルダだけ**が作られ、内部に複数のサブフォルダや DLL が飛び散ることはない（中身は `start.exe` と `README.txt` のみ）。
 3. フォルダ内の **`start.exe`** をダブルクリックして起動する。
 
 ## v1.0 の主な特徴
@@ -62,7 +62,7 @@ PowerShell やコマンドプロンプトから操作する場合は、組込み
 - `crates/elevated-worker`: Write-Ahead ジャーナル、TOCTOU プリフライト再検証、ユーザー権限 / 管理者権限の自動分割コーディネータ
 - `crates/optimizer-cli`: 単一バイナリ起動ランチャー & CLI（`start.exe`）
 - `src-tauri` & `ui/`: Tauri v2 デスクトップシェル（`start.exe`）と厳格 CSP 対応フロントエンド（ブラウザ単体でも 5 種類の検証ビルド切替シミュレータとして動作）
-- `design/`: `cpo-v10-blueprint.svg` / `cpo-v10-spec.md`（部品 ID `BP-*` トレーサビリティ仕様）
+- `design/`: `laminar-v10-blueprint.svg` / `laminar-v10-spec.md`（部品 ID `BP-*` トレーサビリティ仕様）
 - `docs/RULES_RATIONALE.md`: 各最適化ルールの技術根拠と Windows セキュリティ適合設計
 
 ## テストと Windows リリース ZIP 作成手順

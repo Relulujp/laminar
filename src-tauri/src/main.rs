@@ -31,5 +31,5 @@ fn main() {
     }
 
     #[cfg(feature = "tauri-runtime")]
-    creator_pc_optimizer_tauri::run();
+    laminar_tauri::run();
 }

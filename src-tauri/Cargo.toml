@@ -1,5 +1,5 @@
 [package]
-name = "creator-pc-optimizer-tauri"
+name = "laminar-tauri"
 version = "1.0.0"
 edition = "2024"
 rust-version = "1.85"
@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 build = "build.rs"
 
 [lib]
-name = "creator_pc_optimizer_tauri"
+name = "laminar_tauri"
 path = "src/lib.rs"
 
 [[bin]]

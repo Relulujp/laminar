@@ -3,7 +3,7 @@
 
   <!-- Title Band -->
   <g id="BP-TITLE">
-    <text x="32" y="34" fill="#FAFAFA" font-family="monospace" font-size="15" font-weight="600">Creator PC Optimizer v1.0 — Visual Spec Blueprint (Natural Performance / Beginner-Safe / Defender-Clean)</text>
+    <text x="32" y="34" fill="#FAFAFA" font-family="monospace" font-size="15" font-weight="600">Laminar v1.0 — Visual Spec Blueprint (Natural Performance / Beginner-Safe / Defender-Clean)</text>
     <text x="32" y="54" fill="#B9C9D4" font-family="monospace" font-size="12">Palette: #101010 ground | #FAFAFA ink | #B9C9D4 lines | #B8ABC9 mark-only | #32634F state-on | #6E2F35 danger</text>
   </g>
 
@@ -19,7 +19,7 @@
       <rect x="1" y="1" width="798" height="54" fill="#101010" />
       <line x1="0" y1="55" x2="800" y2="55" stroke="#B9C9D4" stroke-opacity="0.24" />
       <rect x="16" y="12" width="30" height="30" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.38" />
-      <text x="56" y="27" fill="#FAFAFA" font-family="monospace" font-size="13" font-weight="600">[BP-HEADER] Creator PC Optimizer v1.0</text>
+      <text x="56" y="27" fill="#FAFAFA" font-family="monospace" font-size="13" font-weight="600">[BP-HEADER] Laminar v1.0</text>
       <text x="56" y="43" fill="#B9C9D4" font-family="monospace" font-size="11">Windowsセキュリティ適合バッジ + 構成切替(検証時) + 再チェックボタン (min-h 38px)</text>
       <rect x="668" y="10" width="116" height="36" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.38" />
       <text x="684" y="32" fill="#FAFAFA" font-family="monospace" font-size="11">再チェック</text>

@@ -2,26 +2,27 @@
 #![deny(clippy::unwrap_used)]
 
 //! Build script for the unprivileged Tauri v2 GUI shell (`start.exe`, `1.0.0.0`):
-//! 1. Embeds an `asInvoker` UAC manifest and PE `VS_VERSION_INFO` metadata on Windows MSVC builds
-//!    so `start.exe` never requests Administrator rights at startup or trips anonymous-PE heuristics.
-//! 2. Computes or propagates `CREATOR_OPT_WORKER_SHA256` from the bundled `elevated-worker`
+//! 1. Computes or propagates `CREATOR_OPT_WORKER_SHA256` from the bundled `elevated-worker`
 //!    sidecar binary when present so the UI cryptographically verifies the sidecar before UAC.
+//! 2. Delegates Windows `RT_MANIFEST`, `RT_ICON`, and `VS_VERSION_INFO` embedding to
+//!    `tauri_build::build()` when `tauri-runtime` is active (avoiding duplicate manifest resources),
+//!    and embeds an explicit `asInvoker` manifest + `VS_VERSION_INFO` when built with `--no-default-features`.
 
 use std::env;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::Read;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
+#[cfg(not(feature = "tauri-runtime"))]
 const AS_INVOKER_MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity
     version="1.0.0.0"
     processorArchitecture="*"
-    name="Relulu.CreatorPcOptimizer.UiShell"
+    name="Relulu.Laminar.UiShell"
     type="win32"
   />
-  <description>Creator PC Optimizer Unprivileged Desktop Shell</description>
+  <description>Laminar Unprivileged Desktop Shell</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -42,6 +43,7 @@ const AS_INVOKER_MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standa
 </assembly>
 "#;
 
+#[cfg(not(feature = "tauri-runtime"))]
 const VERSION_RESOURCE_RC: &str = r#"#pragma code_page(65001)
 1 VERSIONINFO
 FILEVERSION 1,0,0,0
@@ -57,12 +59,12 @@ BEGIN
         BLOCK "041104b0"
         BEGIN
             VALUE "CompanyName", "Relulu.jp\0"
-            VALUE "FileDescription", "Creator PC Optimizer Desktop Application\0"
+            VALUE "FileDescription", "Laminar Desktop Application\0"
             VALUE "FileVersion", "1.0.0.0\0"
             VALUE "InternalName", "start.exe\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Relulu.jp\0"
             VALUE "OriginalFilename", "start.exe\0"
-            VALUE "ProductName", "Creator PC Optimizer\0"
+            VALUE "ProductName", "Laminar\0"
             VALUE "ProductVersion", "1.0.0.0\0"
         END
     END
@@ -163,6 +165,43 @@ fn sha256_file_hex(path: &Path) -> Option<String> {
     Some(out)
 }
 
+#[cfg(not(feature = "tauri-runtime"))]
+fn embed_non_tauri_msvc_resources() {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    if target_os != "windows" || target_env != "msvc" {
+        return;
+    }
+    let Some(out_dir) = env::var_os("OUT_DIR").map(PathBuf::from) else {
+        return;
+    };
+    let manifest_path = out_dir.join("start.exe.manifest");
+    if fs::write(&manifest_path, AS_INVOKER_MANIFEST).is_ok() {
+        println!("cargo:rustc-link-arg-bins=/MANIFESTUAC:NO");
+        println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
+        println!(
+            "cargo:rustc-link-arg-bins=/MANIFESTINPUT:{}",
+            manifest_path.display()
+        );
+    }
+    let rc_path = out_dir.join("start-gui-version.rc");
+    let res_path = out_dir.join("start-gui-version.res");
+    if fs::write(&rc_path, VERSION_RESOURCE_RC).is_ok() {
+        let compiled = Command::new("rc.exe")
+            .args(["/nologo", "/fo"])
+            .arg(&res_path)
+            .arg(&rc_path)
+            .status();
+        if matches!(compiled, Ok(st) if st.success()) && res_path.exists() {
+            println!("cargo:rustc-link-arg-bins={}", res_path.display());
+        }
+    }
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=CREATOR_OPT_WORKER_SHA256");
@@ -184,35 +223,8 @@ fn main() {
         }
     }
 
-    let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
-    if target_os == "windows" && target_env == "msvc" {
-        if let Some(out_dir) = env::var_os("OUT_DIR").map(PathBuf::from) {
-            let manifest_path = out_dir.join("start.exe.manifest");
-            if fs::write(&manifest_path, AS_INVOKER_MANIFEST).is_ok() {
-                println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
-                println!(
-                    "cargo:rustc-link-arg-bins=/MANIFESTINPUT:{}",
-                    manifest_path.display()
-                );
-            }
-
-            if !cfg!(feature = "tauri-runtime") {
-                let rc_path = out_dir.join("start-gui-version.rc");
-                let res_path = out_dir.join("start-gui-version.res");
-                if fs::write(&rc_path, VERSION_RESOURCE_RC).is_ok() {
-                    let compiled = Command::new("rc.exe")
-                        .args(["/nologo", "/fo"])
-                        .arg(&res_path)
-                        .arg(&rc_path)
-                        .status();
-                    if matches!(compiled, Ok(st) if st.success()) && res_path.exists() {
-                        println!("cargo:rustc-link-arg-bins={}", res_path.display());
-                    }
-                }
-            }
-        }
-    }
+    #[cfg(not(feature = "tauri-runtime"))]
+    embed_non_tauri_msvc_resources();
 
     #[cfg(feature = "tauri-runtime")]
     tauri_build::build();

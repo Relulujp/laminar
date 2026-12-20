@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Creator PC Optimizer",
+  "productName": "Laminar",
   "mainBinaryName": "start",
   "version": "1.0.0",
-  "identifier": "jp.relulu.creator-pc-optimizer",
+  "identifier": "jp.relulu.laminar",
   "build": {
     "frontendDist": "../ui"
   },
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Creator PC Optimizer v1.0 — Relulu.jp",
+        "title": "Laminar v1.0 — Relulu.jp",
         "width": 1180,
         "height": 820,
         "minWidth": 960,

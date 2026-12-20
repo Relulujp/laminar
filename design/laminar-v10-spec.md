@@ -1,8 +1,8 @@
-# Creator PC Optimizer v1.0 — Visual Spec & Competition Record
+# Laminar v1.0 — Visual Spec & Competition Record
 
 ## 1. Idea Sentence and Competition Test
 
-- **Screen Purpose**: Creator PC Optimizer の主画面は、PC設定に詳しくないユーザーから制作・ゲーム利用者まで、自分の PC ビルド構成と「無理な高パフォーマンス固定を避けた自然な最適化 3 領域（不要ファイルのお掃除・重くなりがちな Windows 標準設定のオフ・パーツに合わせた自然な性能引き出し）」を平易な日本語で一目で把握させ、Windows セキュリティと競合しない公式 API のみで 1 クリック適用・1 クリック復元できる状態へ変える。
+- **Screen Purpose**: Laminar の主画面は、PC設定に詳しくないユーザーから制作・ゲーム利用者まで、自分の PC ビルド構成と「無理な高パフォーマンス固定を避けた自然な最適化 3 領域（不要ファイルのお掃除・重くなりがちな Windows 標準設定のオフ・パーツに合わせた自然な性能引き出し）」を平易な日本語で一目で把握させ、Windows セキュリティと競合しない公式 API のみで 1 クリック適用・1 クリック復元できる状態へ変える。
 - **Competition Test (`rejected 2 of 3`)**:
   - Rival A (v0.2 5-Tab Technical Registry Cockpit — `rejected`): 初期画面にレジストリキー名、5つの専門タブ、2段の4列カード帯を並べていたため、PC設定に不慣れな人が何を押すべきか即断できなかった。
   - Rival B (Multi-Step Wizard — `rejected`): 毎回複数画面を送るウィザードは、日常の1クリックお掃除や「元の設定に戻す」操作までの手数が増えるため棄却した。

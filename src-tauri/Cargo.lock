@@ -397,20 +397,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "creator-pc-optimizer-tauri"
-version = "1.0.0"
-dependencies = [
- "elevated-worker",
- "ipc-contract",
- "rule-engine",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "win-platform",
-]
-
-[[package]]
 name = "crossbeam-channel"
 version = "0.5.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1611,6 +1597,20 @@ dependencies = [
  "bitflags 2.13.2",
  "serde",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "laminar-tauri"
+version = "1.0.0"
+dependencies = [
+ "elevated-worker",
+ "ipc-contract",
+ "rule-engine",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "win-platform",
 ]
 
 [[package]]

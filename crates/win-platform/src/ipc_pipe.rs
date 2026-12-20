@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use crate::PlatformError;
 
 /// Prefix for per-session hardened Named Pipes connecting client and elevated worker.
-pub const PIPE_NAME_PREFIX: &str = r"\\.\pipe\CreatorPcOptimizer_v1_";
+pub const PIPE_NAME_PREFIX: &str = r"\\.\pipe\Laminar_v1_";
 
 /// CLI flag identifying an internal on-demand self-elevated Named Pipe worker invocation.
 pub const INTERNAL_ELEVATED_WORKER_FLAG: &str = "--internal-elevated-worker";
@@ -182,7 +182,7 @@ pub fn pipe_path_for_tx(tx_id: &str) -> String {
     format!("{PIPE_NAME_PREFIX}{tx_id}")
 }
 
-/// Validates that `pipe_name` strictly matches `\\.\pipe\CreatorPcOptimizer_v1_<tx_id>`.
+/// Validates that `pipe_name` strictly matches `\\.\pipe\Laminar_v1_<tx_id>`.
 pub fn validate_named_pipe_path(pipe_name: &str) -> Result<(), PlatformError> {
     let Some(suffix) = pipe_name.strip_prefix(PIPE_NAME_PREFIX) else {
         return Err(PlatformError::IpcFailure(format!(
@@ -994,7 +994,7 @@ mod tests {
         let valid = pipe_path_for_tx("rb-tx-20261218-1");
         assert_eq!(validate_named_pipe_path(&valid), Ok(()));
         assert!(validate_named_pipe_path(r"\.\pipe\ArbitraryOtherPipe").is_err());
-        assert!(validate_named_pipe_path(r"\.\pipe\CreatorPcOptimizer_v1_").is_err());
-        assert!(validate_named_pipe_path(r"\.\pipe\CreatorPcOptimizer_v1_..\evil").is_err());
+        assert!(validate_named_pipe_path(r"\.\pipe\Laminar_v1_").is_err());
+        assert!(validate_named_pipe_path(r"\.\pipe\Laminar_v1_..\evil").is_err());
     }
 }
