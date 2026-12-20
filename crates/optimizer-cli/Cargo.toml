@@ -1,0 +1,19 @@
+[package]
+name = "optimizer-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "start"
+path = "src/main.rs"
+
+[dependencies]
+ipc-contract = { workspace = true }
+rule-engine = { workspace = true }
+win-platform = { workspace = true }
+elevated-worker = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,169 @@
+name: Release Windows Binaries and Zero-Scatter Packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+      AZURE_TRUSTED_SIGNING_ACCOUNT: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+      AZURE_TRUSTED_SIGNING_PROFILE: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust 2024 toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: clippy
+
+      - name: Run workspace, CLI, and Tauri unit and transactional integration tests
+        run: |
+          $env:RUSTFLAGS = "-D warnings"
+          cargo test --workspace --all-targets
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml --no-default-features
+          cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --all-targets -- -D warnings
+
+      - name: Build standalone launcher (start.exe) and elevated-worker sidecar
+        run: |
+          cargo build --release --target x86_64-pc-windows-msvc -p optimizer-cli -p elevated-worker
+          New-Item -ItemType Directory -Force -Path dist/lite | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/start.exe dist/lite/start.exe -Force
+          New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
+          Copy-Item `
+            target/x86_64-pc-windows-msvc/release/elevated-worker.exe `
+            src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe -Force
+
+      - name: Verify zero Windows Defender heuristic detections before signing
+        run: |
+          $mp = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
+          if (Test-Path $mp) {
+            & $mp -Scan -ScanType 3 -File (Resolve-Path dist/lite/start.exe).Path -DisableRemediation
+            if ($LASTEXITCODE -ne 0) { throw "Windows Defender flagged dist/lite/start.exe" }
+            & $mp -Scan -ScanType 3 -File (Resolve-Path src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe).Path -DisableRemediation
+            if ($LASTEXITCODE -ne 0) { throw "Windows Defender flagged elevated-worker sidecar" }
+          }
+
+      - name: Sign standalone start.exe with Azure Trusted Signing
+        if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
+        uses: azure/trusted-signing-action@v0.5.1
+        with:
+          endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
+          files-folder: dist/lite
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Sign elevated-worker sidecar with Azure Trusted Signing
+        if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
+        uses: azure/trusted-signing-action@v0.5.1
+        with:
+          endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
+          files-folder: src-tauri/binaries
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Compute post-signature sidecar SHA-256 and build Tauri v2 Desktop GUI (start.exe)
+        run: |
+          cargo install tauri-cli --version "^2.0.0" --locked
+          $hash = (Get-FileHash src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "Pinned elevated-worker SHA-256: $hash"
+          $env:CREATOR_OPT_WORKER_SHA256 = $hash
+          cargo tauri build --target x86_64-pc-windows-msvc
+
+      - name: Sign Tauri Desktop GUI start.exe when Azure Trusted Signing is configured
+        if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
+        uses: azure/trusted-signing-action@v0.5.1
+        with:
+          endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
+          files-folder: src-tauri/target/x86_64-pc-windows-msvc/release
+          files-folder-filter: exe
+          files-folder-depth: 1
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Package zero-scatter single-folder portable ZIP archives and verify structure
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+
+          function Build-CleanZip([string]$ExePath, [string]$OutZip, [string]$Label) {
+            $tmp = Join-Path $env:RUNNER_TEMP ([System.Guid]::NewGuid().ToString("N"))
+            $pkg = Join-Path $tmp "Creator-PC-Optimizer"
+            New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+            Copy-Item $ExePath (Join-Path $pkg "start.exe") -Force
+            $readme = @(
+              "Creator PC Optimizer ($Label) - Relulu.jp",
+              "",
+              "このフォルダ内の start.exe をダブルクリックするだけで起動します。",
+              "インストール不要・内部フォルダ散乱なしのポータブル構成です。"
+            )
+            [System.IO.File]::WriteAllLines((Join-Path $pkg "README.txt"), $readme, [System.Text.UTF8Encoding]::new($false))
+            [System.IO.Compression.ZipFile]::CreateFromDirectory($tmp, $OutZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+
+            $z = [System.IO.Compression.ZipFile]::OpenRead($OutZip)
+            try {
+              foreach ($e in $z.Entries) {
+                $norm = $e.FullName.Replace('\', '/').TrimEnd('/')
+                $parts = @($norm.Split('/'))
+                if ($parts[0] -ne "Creator-PC-Optimizer" -or $parts.Count -gt 2) {
+                  throw "Zero-scatter check failed on entry: $($e.FullName)"
+                }
+              }
+            } finally {
+              $z.Dispose()
+            }
+            Remove-Item -Recurse -Force $tmp
+          }
+
+          Build-CleanZip "src-tauri/target/x86_64-pc-windows-msvc/release/start.exe" "release-assets/Creator-PC-Optimizer-windows-x64.zip" "Desktop GUI Edition"
+          Build-CleanZip "dist/lite/start.exe" "release-assets/Creator-PC-Optimizer-windows-x64-lite.zip" "Lightweight Console & CLI Edition"
+
+          Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle" -Recurse -Include *.exe,*.msi -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item $_.FullName (Join-Path "release-assets" $_.Name) -Force }
+
+          $sums = Get-ChildItem "release-assets" -File | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          }
+          [System.IO.File]::WriteAllLines((Resolve-Path "release-assets").Path + "\SHA256SUMS.txt", $sums, [System.Text.UTF8Encoding]::new($false))
+
+          $mp = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
+          if (Test-Path $mp) {
+            & $mp -Scan -ScanType 3 -File (Resolve-Path "release-assets").Path -DisableRemediation
+            if ($LASTEXITCODE -ne 0) { throw "Windows Defender flagged release-assets" }
+          }
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Creator-PC-Optimizer-windows-x64
+          path: release-assets/*
+
+      - name: Publish GitHub Release on version tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

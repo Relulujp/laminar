@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="860" viewBox="0 0 1280 860">
+  <rect width="1280" height="860" fill="#101010" />
+
+  <!-- Title Band -->
+  <g id="BP-TITLE">
+    <text x="32" y="34" fill="#FAFAFA" font-family="monospace" font-size="15" font-weight="600">Creator PC Optimizer v1.0 — Visual Spec Blueprint (Natural Performance / Beginner-Safe / Defender-Clean)</text>
+    <text x="32" y="54" fill="#B9C9D4" font-family="monospace" font-size="12">Palette: #101010 ground | #FAFAFA ink | #B9C9D4 lines | #B8ABC9 mark-only | #32634F state-on | #6E2F35 danger</text>
+  </g>
+
+  <!-- ==================== LEFT: PC VIEWPORT (641px - 1920px, max-width 1160px) ==================== -->
+  <g id="FRAME-PC" transform="translate(32, 76)">
+    <text x="0" y="-8" fill="#B9C9D4" font-family="monospace" font-size="12">PC Layout (641px - 1920px, max-width 1160px, outer pad 16px, inner rail 20px, radius 8px / 6px / 4px)</text>
+
+    <!-- BP-SHELL -->
+    <rect id="BP-SHELL" x="0" y="0" width="800" height="752" rx="8" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.48" stroke-width="1" />
+
+    <!-- BP-HEADER (h: 56px) -->
+    <g id="BP-HEADER">
+      <rect x="1" y="1" width="798" height="54" fill="#101010" />
+      <line x1="0" y1="55" x2="800" y2="55" stroke="#B9C9D4" stroke-opacity="0.24" />
+      <rect x="16" y="12" width="30" height="30" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.38" />
+      <text x="56" y="27" fill="#FAFAFA" font-family="monospace" font-size="13" font-weight="600">[BP-HEADER] Creator PC Optimizer v1.0</text>
+      <text x="56" y="43" fill="#B9C9D4" font-family="monospace" font-size="11">Windowsセキュリティ適合バッジ + 構成切替(検証時) + 再チェックボタン (min-h 38px)</text>
+      <rect x="668" y="10" width="116" height="36" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.38" />
+      <text x="684" y="32" fill="#FAFAFA" font-family="monospace" font-size="11">再チェック</text>
+    </g>
+
+    <!-- BP-NAV (3 Tabs: かんたん最適化 / 前後比較 / 保護と復元履歴, h: 44px) -->
+    <g id="BP-NAV" transform="translate(0, 56)">
+      <rect x="1" y="0" width="798" height="44" fill="#151515" />
+      <line x1="0" y1="44" x2="800" y2="44" stroke="#B9C9D4" stroke-opacity="0.24" />
+      <rect x="16" y="0" width="152" height="44" fill="#222222" />
+      <rect x="16" y="41" width="152" height="3" fill="#B8ABC9" />
+      <text x="28" y="26" fill="#FAFAFA" font-family="monospace" font-size="12">[BP-NAV] かんたん最適化</text>
+      <text x="186" y="26" fill="#B9C9D4" font-family="monospace" font-size="12">前後比較</text>
+      <text x="284" y="26" fill="#B9C9D4" font-family="monospace" font-size="12">保護と復元履歴</text>
+    </g>
+
+    <!-- BP-BUILD-SUMMARY + BP-TELEMETRY (Asymmetric 7:5 Plain-Language Build Diagnosis & Live Headroom) -->
+    <g id="BP-BUILD-SUMMARY" transform="translate(16, 116)">
+      <rect x="0" y="0" width="468" height="126" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.32" />
+      <text x="14" y="22" fill="#FAFAFA" font-family="monospace" font-size="13" font-weight="600">[BP-BUILD-SUMMARY] あなたのPC構成とナチュラル最適化方針</text>
+      <text x="14" y="44" fill="#FAFAFA" font-family="monospace" font-size="12">AMD 3D V-Cache 配信・制作ビルド (Windows 11 26H2)</text>
+      <text x="14" y="64" fill="#B9C9D4" font-family="monospace" font-size="11">CPU: Ryzen 9 7950X3D | GPU: RTX 4060 (8.0 GiB) | RAM: 64.0 GiB</text>
+      <text x="14" y="82" fill="#B9C9D4" font-family="monospace" font-size="11">ドライブ: C: NVMe SSD, D: HDD | 接続保護: 音響 / 液タブ / OBS</text>
+      <text x="14" y="106" fill="#B9C9D4" font-family="monospace" font-size="11">方針: 無理な高クロック固定を避け標準バランスで本来の自動ブーストを引き出す</text>
+    </g>
+
+    <g id="BP-TELEMETRY" transform="translate(496, 116)">
+      <rect x="0" y="0" width="288" height="126" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.32" />
+      <text x="14" y="22" fill="#FAFAFA" font-family="monospace" font-size="12" font-weight="600">[BP-TELEMETRY] 現在のPC負荷と安全性</text>
+      <text x="14" y="46" fill="#B9C9D4" font-family="monospace" font-size="11">CPU 14.2% [sparkline &gt;=4pts]</text>
+      <text x="14" y="68" fill="#B9C9D4" font-family="monospace" font-size="11">メモリ 21.0 / 64.0 GiB (空き 43.0 GiB)</text>
+      <text x="14" y="90" fill="#B9C9D4" font-family="monospace" font-size="11">空き容量 C: 782.3 GiB | 制作ソフト非稼働</text>
+      <text x="14" y="110" fill="#B9C9D4" font-family="monospace" font-size="10">Defender・セキュリティ非干渉 / 公式APIのみ</text>
+    </g>
+
+    <!-- BP-ACTION-BAR (Beginner-Friendly 1-Click Action Bar: Primary Safe Auto + Zero-UAC Gentle Mode + Separated Undo) -->
+    <g id="BP-ACTION-BAR" transform="translate(16, 258)">
+      <rect x="0" y="0" width="768" height="84" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.38" />
+      <text x="14" y="22" fill="#FAFAFA" font-family="monospace" font-size="12" font-weight="600">[BP-ACTION-BAR] 迷ったらここだけ（いつでも1クリックで元の設定に戻せる）</text>
+      <!-- Primary CTA -->
+      <rect x="14" y="34" width="298" height="40" rx="6" fill="#32634F" stroke="#DCF2E8" stroke-opacity="0.36" />
+      <text x="26" y="58" fill="#FAFAFA" font-family="monospace" font-size="12" font-weight="600">おすすめ最適化をまとめて適用 (44px)</text>
+      <!-- Secondary Zero-UAC Beginner CTA -->
+      <rect x="324" y="34" width="256" height="40" rx="6" fill="#222222" stroke="#B9C9D4" stroke-opacity="0.38" />
+      <text x="336" y="58" fill="#FAFAFA" font-family="monospace" font-size="11">管理者許可なしで整理・軽量化のみ</text>
+      <!-- Demoted Separated Undo (far right per T30) -->
+      <rect x="596" y="34" width="158" height="40" rx="6" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.30" />
+      <text x="612" y="58" fill="#B9C9D4" font-family="monospace" font-size="11">元の設定に戻す</text>
+    </g>
+
+    <!-- 3 Stacked Plain-Language Pillars (Progressive <details> hides technical registry coordinates by default) -->
+    <!-- Pillar 1: BP-PILLAR-CLEAN -->
+    <g id="BP-PILLAR-CLEAN" transform="translate(16, 358)">
+      <rect x="0" y="0" width="768" height="114" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.28" />
+      <rect x="14" y="16" width="18" height="18" rx="3" fill="#32634F" />
+      <text x="42" y="30" fill="#FAFAFA" font-family="monospace" font-size="13" font-weight="600">[BP-PILLAR-CLEAN] 不要な一時ファイルの安全お掃除（ごみ箱へ移動・UAC不要）</text>
+      <rect x="512" y="12" width="116" height="30" rx="6" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.38" />
+      <text x="522" y="31" fill="#B9C9D4" font-family="monospace" font-size="11">対象: 3日以上前</text>
+      <rect x="636" y="12" width="118" height="30" rx="6" fill="#222222" stroke="#B9C9D4" stroke-opacity="0.38" />
+      <text x="646" y="31" fill="#FAFAFA" font-family="monospace" font-size="11">お掃除だけ実行</text>
+      <text x="42" y="54" fill="#B9C9D4" font-family="monospace" font-size="11">4.82 GiB 整理可能 | 制作ファイル・設定・ブラウザのログイン状態はすべて自動保護</text>
+      <rect x="42" y="68" width="712" height="32" rx="4" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.20" />
+      <text x="54" y="88" fill="#B9C9D4" font-family="monospace" font-size="11">&lt;details&gt; 整理されるファイルと保護されたファイルの内訳を見る</text>
+    </g>
+
+    <!-- Pillar 2: BP-PILLAR-WIN -->
+    <g id="BP-PILLAR-WIN" transform="translate(16, 486)">
+      <rect x="0" y="0" width="768" height="118" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.28" />
+      <rect x="14" y="16" width="18" height="18" rx="3" fill="#32634F" />
+      <text x="42" y="30" fill="#FAFAFA" font-family="monospace" font-size="13" font-weight="600">[BP-PILLAR-WIN] 重くなりがちなWindows標準設定をオフ（UAC不要・公式設定範囲）</text>
+      <rect x="636" y="12" width="118" height="30" rx="6" fill="#222222" stroke="#B9C9D4" stroke-opacity="0.38" />
+      <text x="646" y="31" fill="#FAFAFA" font-family="monospace" font-size="11">これだけ実行</text>
+      <text x="42" y="54" fill="#B9C9D4" font-family="monospace" font-size="11">裏での自動ゲーム録画・透明ぼかし負荷・使わないアプリの裏動作・おすすめ通知・検索Web通信を停止</text>
+      <rect x="42" y="68" width="712" height="36" rx="4" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.20" />
+      <text x="54" y="90" fill="#B9C9D4" font-family="monospace" font-size="11">&lt;details&gt; 個別のWindows設定を1つずつ確認・変更する</text>
+    </g>
+
+    <!-- Pillar 3: BP-PILLAR-BUILD -->
+    <g id="BP-PILLAR-BUILD" transform="translate(16, 618)">
+      <rect x="0" y="0" width="768" height="118" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.28" />
+      <rect x="14" y="16" width="18" height="18" rx="3" fill="#32634F" />
+      <text x="42" y="30" fill="#FAFAFA" font-family="monospace" font-size="13" font-weight="600">[BP-PILLAR-BUILD] PCビルドに合わせた自然な性能引き出し（無理な高パフォーマンスなし）</text>
+      <rect x="636" y="12" width="118" height="30" rx="6" fill="#222222" stroke="#B9C9D4" stroke-opacity="0.38" />
+      <text x="646" y="31" fill="#FAFAFA" font-family="monospace" font-size="11">これだけ実行</text>
+      <text x="42" y="54" fill="#B9C9D4" font-family="monospace" font-size="11">標準バランス電源とゲームモードで自然な自動ブーストを有効化し、USB瞬断やSSD/通信設定の崩れを修復</text>
+      <rect x="42" y="68" width="712" height="36" rx="4" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.20" />
+      <text x="54" y="90" fill="#B9C9D4" font-family="monospace" font-size="11">&lt;details&gt; パーツ別の調整項目と安全のため除外した項目を見る</text>
+    </g>
+  </g>
+
+  <!-- ==================== RIGHT: SP / NARROW VIEWPORT (375px) & SECONDARY TABS ==================== -->
+  <g id="FRAME-SP" transform="translate(864, 76)">
+    <text x="0" y="-8" fill="#B9C9D4" font-family="monospace" font-size="12">SP / Narrow (320px - 640px, 1-col, 0 overflow)</text>
+    <rect x="0" y="0" width="384" height="464" rx="8" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.48" />
+
+    <rect x="12" y="12" width="360" height="44" rx="6" fill="#101010" stroke="#B9C9D4" stroke-opacity="0.24" />
+    <text x="22" y="38" fill="#FAFAFA" font-family="monospace" font-size="11">[BP-HEADER] + [BP-NAV] Wrap clean</text>
+
+    <rect x="12" y="66" width="360" height="86" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.32" />
+    <text x="22" y="90" fill="#FAFAFA" font-family="monospace" font-size="11">[BP-BUILD-SUMMARY] 1-col stack</text>
+    <text x="22" y="112" fill="#B9C9D4" font-family="monospace" font-size="10">Plain-Japanese PC Build &amp; Natural Policy</text>
+    <text x="22" y="132" fill="#B9C9D4" font-family="monospace" font-size="10">[BP-TELEMETRY] Compact Resource Row</text>
+
+    <rect x="12" y="164" width="360" height="106" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.38" />
+    <rect x="22" y="176" width="340" height="38" rx="6" fill="#32634F" />
+    <text x="34" y="199" fill="#FAFAFA" font-family="monospace" font-size="11">おすすめ最適化をまとめて適用 (44px)</text>
+    <rect x="22" y="222" width="166" height="36" rx="6" fill="#222222" stroke="#B9C9D4" stroke-opacity="0.38" />
+    <text x="30" y="244" fill="#FAFAFA" font-family="monospace" font-size="10">管理者不要で軽量化</text>
+    <rect x="196" y="222" width="166" height="36" rx="6" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.30" />
+    <text x="210" y="244" fill="#B9C9D4" font-family="monospace" font-size="10">元の設定に戻す</text>
+
+    <rect x="12" y="282" width="360" height="166" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.28" />
+    <text x="22" y="308" fill="#FAFAFA" font-family="monospace" font-size="11">[BP-PILLAR-CLEAN / WIN / BUILD]</text>
+    <text x="22" y="332" fill="#B9C9D4" font-family="monospace" font-size="10">1-column beginner-safe cards</text>
+    <text x="22" y="354" fill="#B9C9D4" font-family="monospace" font-size="10">Technical registry keys hidden in &lt;details&gt;</text>
+    <text x="22" y="376" fill="#B9C9D4" font-family="monospace" font-size="10">Min font 13px / Min tap target 38-44px</text>
+  </g>
+
+  <!-- Secondary Tab Specs (Tab 2 & Tab 3) -->
+  <g id="FRAME-TABS-2-3" transform="translate(864, 562)">
+    <rect x="0" y="0" width="384" height="266" rx="8" fill="#151515" stroke="#B9C9D4" stroke-opacity="0.38" />
+    <text x="14" y="24" fill="#FAFAFA" font-family="monospace" font-size="12" font-weight="600">Tab 2 &amp; Tab 3 Part IDs</text>
+    <rect x="14" y="38" width="356" height="94" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.28" />
+    <text x="24" y="60" fill="#FAFAFA" font-family="monospace" font-size="11">[BP-COMPARE-STAGE] Split-Plane Slider</text>
+    <text x="24" y="80" fill="#B9C9D4" font-family="monospace" font-size="10">Pointer-captured Before/After clip-path</text>
+    <text x="24" y="100" fill="#B9C9D4" font-family="monospace" font-size="10">[BP-COMPARE-TABLE] Measured diff rows</text>
+    <text x="24" y="118" fill="#B9C9D4" font-family="monospace" font-size="10">(電源, Windows負荷設定, GPU, USB, Storage, Temp)</text>
+
+    <rect x="14" y="144" width="356" height="108" rx="6" fill="#1A1A1A" stroke="#B9C9D4" stroke-opacity="0.28" />
+    <text x="24" y="166" fill="#FAFAFA" font-family="monospace" font-size="11">[BP-JOURNAL-LIST] 復元履歴とWindowsセキュリティ保証</text>
+    <text x="24" y="186" fill="#B9C9D4" font-family="monospace" font-size="10">1クリック巻き戻し + セキュリティ非干渉監査</text>
+    <text x="24" y="206" fill="#FAFAFA" font-family="monospace" font-size="11">[BP-FENCE-LIST] + [BP-FENCE-TEST]</text>
+    <text x="24" y="226" fill="#B9C9D4" font-family="monospace" font-size="10">保護フェンス一覧・非介入理由・4層ファイル判定器</text>
+  </g>
+</svg>

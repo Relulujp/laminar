@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ipc-contract",
+    "crates/rule-engine",
+    "crates/win-platform",
+    "crates/elevated-worker",
+    "crates/optimizer-cli",
+]
+exclude = [
+    "src-tauri",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "2.0"
+ipc-contract = { path = "crates/ipc-contract" }
+rule-engine = { path = "crates/rule-engine" }
+win-platform = { path = "crates/win-platform" }
+elevated-worker = { path = "crates/elevated-worker" }
+
+# Preserve standard PE symbol/unwind structure to avoid packed/stripped ML false positives in Windows Defender.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "none"
+panic = "unwind"

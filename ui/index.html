@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'">
+  <title>Creator PC Optimizer v1.0 — Relulu.jp</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell" data-part="BP-SHELL">
+    <header class="top-bar" data-part="BP-HEADER">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="3.5" y="3.5" width="17" height="17" rx="3.5"></rect>
+            <path d="M8 12.5l2.6 2.6L16.2 9.5"></path>
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1 class="brand-title">Creator PC Optimizer</h1>
+            <span class="version-badge">v1.0</span>
+            <span class="security-badge" id="security-harmony-badge">Windows セキュリティ適合・公式APIのみ</span>
+          </div>
+          <p class="brand-subtitle" id="header-status-line">PC構成を自動判定して無理のない自然な性能を引き出す安全最適化ツール</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="sim-switcher" id="standalone-sim-bar" hidden>
+          <label class="visually-hidden" for="sim-profile-select">検証PCビルド切替</label>
+          <select id="sim-profile-select" class="control-select" aria-label="検証PCビルド切替">
+            <option value="x3d_creator">検証構成: Ryzen 9 7950X3D / RTX 4060 8GB</option>
+            <option value="desktop_highperf_fix">検証構成: Core i7-11700 / RTX 3070 8GB (高パフォーマンス固定)</option>
+            <option value="intel_high_vram">検証構成: Core i7-14700K / RTX 4080S 16GB</option>
+            <option value="laptop_battery">検証構成: Core Ultra 7 ノートPC (バッテリー駆動)</option>
+            <option value="creator_busy">検証構成: CLIP STUDIO・OBS 稼働中ロック</option>
+          </select>
+        </div>
+        <button type="button" id="btn-live-toggle" class="btn btn-quiet" aria-pressed="true">負荷更新: オン</button>
+        <button type="button" id="btn-rescan" class="btn btn-secondary">再チェック</button>
+      </div>
+    </header>
+
+    <nav class="primary-nav" data-part="BP-NAV" aria-label="画面切り替え">
+      <div class="tab-list" role="tablist" aria-orientation="horizontal">
+        <button
+          type="button"
+          role="tab"
+          id="tab-btn-easy"
+          class="tab-btn"
+          aria-selected="true"
+          aria-controls="panel-easy"
+          tabindex="0"
+          data-tab="easy"
+        >
+          かんたん最適化
+          <span class="tab-count" id="nav-count-issues">0</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-btn-compare"
+          class="tab-btn"
+          aria-selected="false"
+          aria-controls="panel-compare"
+          tabindex="-1"
+          data-tab="compare"
+        >
+          前後比較
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-btn-safety"
+          class="tab-btn"
+          aria-selected="false"
+          aria-controls="panel-safety"
+          tabindex="-1"
+          data-tab="safety"
+        >
+          保護と復元履歴
+          <span class="tab-count" id="nav-count-journals">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <main class="main-stage">
+      <!-- ==================== TAB 1: かんたん最適化 ==================== -->
+      <section
+        id="panel-easy"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-easy"
+      >
+        <div class="overview-grid">
+          <article class="card build-card" data-part="BP-BUILD-SUMMARY">
+            <div class="card-head">
+              <h2 class="section-title">あなたのPC構成とナチュラル最適化方針</h2>
+              <span class="state-pill" id="readiness-pill">診断中</span>
+            </div>
+            <p class="build-archetype-headline" id="build-headline">PCビルド構成を読み取り中</p>
+            <dl class="build-spec-list">
+              <div class="spec-row">
+                <dt>OS / 電源</dt>
+                <dd id="spec-os-line">確認中</dd>
+              </div>
+              <div class="spec-row">
+                <dt>CPU</dt>
+                <dd id="spec-cpu-line">確認中</dd>
+              </div>
+              <div class="spec-row">
+                <dt>GPU</dt>
+                <dd id="spec-gpu-line">確認中</dd>
+              </div>
+              <div class="spec-row">
+                <dt>メモリ・保存</dt>
+                <dd id="spec-mem-disk-line">確認中</dd>
+              </div>
+              <div class="spec-row">
+                <dt>接続・制作環境</dt>
+                <dd id="spec-peripherals-line">確認中</dd>
+              </div>
+            </dl>
+            <p class="natural-policy-box" id="build-natural-policy"></p>
+          </article>
+
+          <aside class="card telemetry-card" data-part="BP-TELEMETRY" aria-label="現在のPC負荷と安全性">
+            <div class="card-head">
+              <h2 class="section-title">現在のPC負荷と安全性</h2>
+              <span class="telemetry-clock" id="telemetry-sample-state">待機中</span>
+            </div>
+
+            <div class="metric-block">
+              <div class="metric-head">
+                <span class="metric-label">CPU 使用率</span>
+                <strong class="metric-value" id="metric-cpu-text">0.0%</strong>
+              </div>
+              <svg
+                id="cpu-sparkline"
+                class="sparkline-svg"
+                viewBox="0 0 240 36"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="CPU使用率の推移"
+              >
+                <polyline id="cpu-sparkline-fill" class="sparkline-area" points="0,36 0,30 80,30 160,30 240,30 240,36"></polyline>
+                <polyline id="cpu-sparkline-line" class="sparkline-stroke" points="0,30 80,30 160,30 240,30"></polyline>
+              </svg>
+            </div>
+
+            <div class="metric-rows">
+              <div class="metric-mini-row">
+                <span class="metric-label">メモリ余裕</span>
+                <span class="metric-value" id="metric-ram-text">確認中</span>
+              </div>
+              <div class="metric-mini-row">
+                <span class="metric-label">システム空き容量</span>
+                <span class="metric-value" id="metric-disk-text">確認中</span>
+              </div>
+              <div class="metric-mini-row">
+                <span class="metric-label">制作ソフト保護</span>
+                <span class="metric-value" id="metric-lock-text">確認中</span>
+              </div>
+            </div>
+
+            <p class="security-footnote" id="telemetry-security-note">
+              Windows Defender・ファイアウォール・ポリシー領域には一切触れず、Microsoft公式の設定範囲のみで動作する。
+            </p>
+          </aside>
+        </div>
+
+        <section class="card action-bar-card" data-part="BP-ACTION-BAR" aria-label="かんたん一括操作">
+          <div class="action-bar-copy">
+            <h2 class="section-title">迷ったらここだけ（変更前の値は自動記録され、いつでも元に戻せる）</h2>
+            <p class="action-bar-desc" id="action-bar-summary">
+              チェックが入っているおすすめ項目をまとめて安全に適用できる。管理者画面を出したくない場合は「管理者許可なしで整理・軽量化のみ」を選べる。
+            </p>
+          </div>
+          <div class="action-bar-buttons">
+            <button type="button" id="btn-apply-recommended" class="btn btn-primary btn-cta">
+              おすすめ最適化をまとめて適用
+            </button>
+            <button type="button" id="btn-apply-no-uac" class="btn btn-secondary btn-cta">
+              管理者許可なしで整理・軽量化のみ
+            </button>
+            <button type="button" id="btn-undo-latest" class="btn btn-undo btn-cta" disabled>
+              元の設定に戻す
+            </button>
+          </div>
+        </section>
+
+        <div class="pillars-stack">
+          <!-- Pillar 1: Safe Cleanup -->
+          <section class="card pillar-card" data-part="BP-PILLAR-CLEAN">
+            <div class="pillar-header">
+              <label class="pillar-check-label" for="chk-pillar-clean">
+                <input type="checkbox" id="chk-pillar-clean" class="pillar-checkbox" checked>
+                <span class="pillar-title-group">
+                  <span class="pillar-title">不要な一時ファイルの安全お掃除</span>
+                  <span class="scope-tag scope-user">管理者許可なし・ごみ箱へ移動</span>
+                </span>
+              </label>
+              <div class="pillar-actions">
+                <label class="age-select-label" for="select-temp-age">
+                  <span>対象期間</span>
+                  <select id="select-temp-age" class="control-select">
+                    <option value="72" selected>3日以上前 (推奨)</option>
+                    <option value="48">2日以上前</option>
+                    <option value="24">1日以上前</option>
+                  </select>
+                </label>
+                <button type="button" id="btn-run-clean-only" class="btn btn-secondary">お掃除だけ実行</button>
+              </div>
+            </div>
+            <p class="pillar-summary" id="clean-pillar-summary">
+              作業中のデータやブラウザのログイン状態をすべて避け、古くなった一時ファイルとクラッシュ記録だけをごみ箱へ移動する。
+            </p>
+            <details class="progressive-details" id="details-clean">
+              <summary class="details-summary">整理されるファイルと自動保護されたファイルの内訳を見る</summary>
+              <div class="details-body">
+                <div class="table-scroll">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">判定</th>
+                        <th scope="col">ファイルパス</th>
+                        <th scope="col">経過時間</th>
+                        <th scope="col" class="num-col">サイズ</th>
+                        <th scope="col">保護理由 / 扱い</th>
+                      </tr>
+                    </thead>
+                    <tbody id="cleanup-files-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <!-- Pillar 2: Windows Built-in Performance Drains -->
+          <section class="card pillar-card" data-part="BP-PILLAR-WIN">
+            <div class="pillar-header">
+              <label class="pillar-check-label" for="chk-pillar-win">
+                <input type="checkbox" id="chk-pillar-win" class="pillar-checkbox" checked>
+                <span class="pillar-title-group">
+                  <span class="pillar-title">重くなりがちなWindows標準設定をオフ</span>
+                  <span class="scope-tag scope-user" id="badge-win-count">管理者許可なし・公式ユーザー設定</span>
+                </span>
+              </label>
+              <div class="pillar-actions">
+                <button type="button" id="btn-run-win-only" class="btn btn-secondary">これだけ実行</button>
+              </div>
+            </div>
+            <p class="pillar-summary" id="win-pillar-summary">
+              使っていない時のゲーム裏録画、デスクトップの透明ぼかし計算、開いていない標準アプリの裏動作、おすすめ通知、スタート検索時のWeb通信をオフにして普段の動作を軽くする。
+            </p>
+            <details class="progressive-details" id="details-win">
+              <summary class="details-summary">個別のWindows設定を1つずつ確認・選択する</summary>
+              <div class="details-body">
+                <div class="op-checklist" id="win-ops-list"></div>
+              </div>
+            </details>
+          </section>
+
+          <!-- Pillar 3: Natural PC Build Tuneup -->
+          <section class="card pillar-card" data-part="BP-PILLAR-BUILD">
+            <div class="pillar-header">
+              <label class="pillar-check-label" for="chk-pillar-build">
+                <input type="checkbox" id="chk-pillar-build" class="pillar-checkbox" checked>
+                <span class="pillar-title-group">
+                  <span class="pillar-title">PCビルドに合わせた自然な性能引き出し</span>
+                  <span class="scope-tag" id="badge-build-scope">パーツ適合・無理な高パフォーマンスなし</span>
+                </span>
+              </label>
+              <div class="pillar-actions">
+                <button type="button" id="btn-run-build-only" class="btn btn-secondary">これだけ実行</button>
+              </div>
+            </div>
+            <p class="pillar-summary" id="build-pillar-summary">
+              待機中の発熱が増えるだけの「高パフォーマンス」強制は行わず、標準バランス電源とWindowsゲームモードでCPU本来の自動ブーストを引き出し、USB瞬断やSSD・通信設定の崩れだけを整える。
+            </p>
+            <details class="progressive-details" id="details-build">
+              <summary class="details-summary">パーツ別の調整項目と安全のため触らない項目を見る</summary>
+              <div class="details-body">
+                <div class="op-checklist" id="build-ops-list"></div>
+                <div class="skipped-safety-box" id="build-skipped-box">
+                  <h3 class="sub-heading">このPCの安全のためあえて変更しない項目</h3>
+                  <ul class="plain-list" id="build-skipped-list"></ul>
+                </div>
+              </div>
+            </details>
+          </section>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: 前後比較 ==================== -->
+      <section
+        id="panel-compare"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-compare"
+        hidden
+      >
+        <article class="card compare-stage-card" data-part="BP-COMPARE-STAGE" data-split="50">
+          <div class="card-head">
+            <div>
+              <h2 class="section-title">最適化前と最適化後の状態スライダー比較</h2>
+              <p class="section-subcopy" id="compare-caption">
+                スライダーを左右に動かすと、適用前（左）と適用後（右）のシステム設定の違いを見比べられる。
+              </p>
+            </div>
+            <span class="state-pill" id="compare-tx-badge">未実行 (プレビュー表示)</span>
+          </div>
+
+          <div class="split-slider-controls">
+            <label for="compare-split-range" class="slider-label">比較境界の位置</label>
+            <input
+              type="range"
+              id="compare-split-range"
+              class="split-range-input"
+              min="0"
+              max="100"
+              step="1"
+              value="50"
+              aria-label="最適化前と最適化後の比較スライダー"
+            >
+            <span class="slider-value" id="compare-split-text">50%</span>
+          </div>
+
+          <div class="compare-viewport" id="compare-viewport">
+            <div class="compare-layer compare-before-layer">
+              <div class="layer-tag-row"><span class="layer-tag">適用前の状態（左側）</span></div>
+              <div class="compare-cards-grid" id="compare-before-cards"></div>
+            </div>
+            <div class="compare-layer compare-after-layer">
+              <div class="layer-tag-row layer-tag-row-after"><span class="layer-tag layer-tag-after">適用後の状態（右側）</span></div>
+              <div class="compare-cards-grid" id="compare-after-cards"></div>
+            </div>
+            <div class="compare-divider-line" aria-hidden="true"></div>
+          </div>
+        </article>
+
+        <article class="card" data-part="BP-COMPARE-TABLE">
+          <div class="card-head">
+            <h2 class="section-title">項目別の前後比較一覧</h2>
+            <span class="metric-value" id="compare-freed-summary">ごみ箱移動: 0.0 MiB</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">状態</th>
+                  <th scope="col">チェック領域</th>
+                  <th scope="col">適用前</th>
+                  <th scope="col">適用後</th>
+                  <th scope="col">効果と安全性</th>
+                </tr>
+              </thead>
+              <tbody id="compare-rows-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- ==================== TAB 3: 保護と復元履歴 ==================== -->
+      <section
+        id="panel-safety"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-safety"
+        hidden
+      >
+        <article class="card" data-part="BP-JOURNAL-LIST">
+          <div class="card-head">
+            <div>
+              <h2 class="section-title">変更前の記録と1クリック復元履歴</h2>
+              <p class="section-subcopy">
+                設定を変える前に必ず元の値をファイルへ記録してから適用するため、いつでも変更前の状態へ正確に戻せる。
+              </p>
+            </div>
+          </div>
+
+          <div class="security-guarantee-grid">
+            <div class="guarantee-item">
+              <h3 class="sub-heading">Windows セキュリティと競合しない設計</h3>
+              <p>
+                Windows Defender やファイアウォール、管理者ポリシー（Policies）、ブラウザ保護設定（UCPD）には一切触れない。怪しいPowerShell隠し実行やレジストリ強制ツール手法を使わず、Windows標準APIのみで設定する。
+              </p>
+            </div>
+            <div class="guarantee-item">
+              <h3 class="sub-heading">常駐ゼロ・スタートアップ登録ゼロ</h3>
+              <p>
+                バックグラウンド常駐サービスや自動起動を一切登録しないため、普段のPC使用中にメモリやCPUを消費し続けることがない。
+              </p>
+            </div>
+          </div>
+
+          <div class="journal-list" id="journal-history-list"></div>
+        </article>
+
+        <article class="card" data-part="BP-FENCE-LIST">
+          <div class="card-head">
+            <h2 class="section-title">自動保護されている制作環境・周辺機器フェンス</h2>
+          </div>
+          <div class="fence-badges-grid" id="protection-badges-grid"></div>
+        </article>
+
+        <article class="card" data-part="BP-FENCE-TEST">
+          <details class="progressive-details">
+            <summary class="details-summary">ファイル保護ルール（4層フェンス）の安全チェッカーを開く</summary>
+            <div class="details-body">
+              <p class="section-subcopy">
+                指定したファイル名がお掃除から自動保護されるか、その場で事前テストできる（実際のファイル削除は行わない）。
+              </p>
+              <div class="fence-test-controls">
+                <label class="fence-field" for="fence-test-path">
+                  <span>テストしたいファイルパス</span>
+                  <input
+                    type="text"
+                    id="fence-test-path"
+                    class="text-input"
+                    value="C:\Users\Creator\AppData\Local\Temp\avatar_rig_autosave.cmo3"
+                  >
+                </label>
+                <label class="fence-field fence-field-narrow" for="fence-test-age">
+                  <span>経過時間(時間)</span>
+                  <input type="number" id="fence-test-age" class="text-input" min="0" max="9999" value="120">
+                </label>
+                <label class="fence-check" for="fence-test-locked">
+                  <input type="checkbox" id="fence-test-locked">
+                  <span>アプリが使用中</span>
+                </label>
+                <button type="button" id="btn-fence-check" class="btn btn-secondary">判定テスト</button>
+              </div>
+              <div class="fence-test-result" id="fence-test-output" role="status"></div>
+            </div>
+          </details>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

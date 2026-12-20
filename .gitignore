@@ -1,0 +1,19 @@
+# Rust & Tauri build outputs
+/target/
+/src-tauri/target/
+**/*.rs.bk
+
+# Pre-built release artifacts & sidecar staging
+/dist/
+/start.exe
+/cpo.exe
+/src-tauri/binaries/*.exe
+*.pdb
+
+# OS & editor metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
