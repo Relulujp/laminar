@@ -4,7 +4,7 @@ PC 設定に詳しくない初心者からイラスト・Live2D・動画・音�
 
 ## かんたん起動方法（`start.exe` をダブルクリックするだけ）
 
-1. Releases から `Laminar-windows-x64.zip`（デスクトップ画面版）または `Laminar-windows-x64-lite.zip`（軽量コンソール & CLI 版）をダウンロードして展開する。
+1. Releases から `Laminar-v1.0.0-windows-x64.zip`（WebView2 デスクトップ GUI 版）をダウンロードして展開する。
 2. 展開すると **`Laminar` という 1 つのフォルダだけ**が作られ、内部に複数のサブフォルダや DLL が飛び散ることはない（中身は `start.exe` と `README.txt` のみ）。
 3. フォルダ内の **`start.exe`** をダブルクリックして起動する。
 
