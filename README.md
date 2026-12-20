@@ -81,4 +81,4 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Build-Windows.ps1
 
 ## ライセンス
 
-`MIT OR Apache-2.0` のデュアルライセンスで公開している（[LICENSE-MIT](LICENSE-MIT) / [LICENSE-APACHE](LICENSE-APACHE)）。
+`MIT + NO CLAUDE License (MITNC-1.0)` で公開している（[LICENSE](LICENSE)）。
