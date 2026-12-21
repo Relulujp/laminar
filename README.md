@@ -1,84 +1,39 @@
-# Laminar v1.0
+# Laminar
 
-PC 設定に詳しくない初心者からイラスト・Live2D・動画・音楽制作者・ゲーマーまで、**自分の PC ビルド構成を一目で把握し、無理な「高パフォーマンス」固定に頼らずパーツ本来の性能をナチュラルに発揮させる** Windows 10 / Windows 11 向けオープンソース最適化ツールである。
+Windows 10 / 11 の PC パーツ構成を自動で見分け、無理な「高パフォーマンス」固定に頼らず本来の性能を自然に発揮させる PC 最適化アプリである。重い Windows 標準設定のオフと、古い一時ファイルの安全な整理を 1 画面で行える。
 
-## かんたん起動方法（`start.exe` をダブルクリックするだけ）
+## 使い方
 
-1. Releases から `Laminar-v1.0.0-windows-x64.zip`（WebView2 デスクトップ GUI 版）をダウンロードして展開する。
-2. 展開すると **`Laminar` という 1 つのフォルダだけ**が作られ、内部に複数のサブフォルダや DLL が飛び散ることはない（中身は `start.exe` と `README.txt` のみ）。
-3. フォルダ内の **`start.exe`** をダブルクリックして起動する。
+1. [Releases](../../releases/latest) から `Laminar-v1.0.0-windows-x64.zip`（ポータブル版）または `Laminar_1.0.0_x64-setup.exe`（インストーラー版）をダウンロードする。
+2. ポータブル版を展開すると `Laminar` フォルダが 1 つだけ作られ、内部ファイルが散らばることはない。
+3. フォルダ内の `start.exe` をダブルクリックして起動し、画面のボタンから実行する。変更した設定は「元の設定に戻す」ボタンでいつでも復元できる。
 
-## v1.0 の主な特徴
+## できること
 
-1. **PC ビルド自動判定とナチュラル性能設計（無意味な高パフォーマンス強制なし）**
-   - CPU（AMD 3D V-Cache / Intel P-E ハイブリッド / 標準デスクトップ / ノート PC）、GPU VRAM 容量、SSD/HDD 構成、音響・液タブ接続、電源状態を自動判定し、専門用語を使わない日本語で「この PC に合う最適化方針」を提示する。
-   - アイドル時の発熱と騒音が増えるだけの「高パフォーマンス」固定を廃止し、全 CPU で標準「バランス」電源プランと公式「Windows ゲームモード」を組み合わせて、控えめな待機電力と自然な自動ブーストを両立させる（AC デスクトップのみ PCIe 復帰スパイクを解除）。
-2. **重くなりがちな Windows 標準設定をワンクリックでオフ（管理者許可不要）**
-   - 使っていない時の自動ゲーム裏録画（Game DVR）、ウィンドウ背景の透明ぼかし描画負荷、未使用ストアアプリの裏動作、おすすめ通知・ヒント診断、スタートメニュー検索時の Bing Web 通信の 5 項目を、標準ユーザー権限（UAC 画面なし）でまとめてオフにできる。
-3. **ごみ箱移動のみの安全な一時ファイルお掃除（4 層保護フェンス）**
-   - CLIP STUDIO・Live2D・Photoshop・Blender・動画/DAW プロジェクト、自動保存ファイル、使用中ロックファイル、ブラウザのログイン情報、指定期間（既定 3 日、最短 1 日）未満の新しいファイルをすべて自動保護し、安全な古い一時ファイルだけを Windows のごみ箱へ移動する。
-4. **いつでも 1 クリックで元の設定に戻せるトランザクション記録**
-   - 設定を変更する前に必ず元の値をジャーナルファイルへ書き出してから適用するため、画面の「元の設定に戻す」ボタンまたは `.\start.exe undo` 1 コマンドで変更前の状態へ正確に復元できる。
-5. **Windows セキュリティ（Defender / SmartScreen）に弾かれないクリーン設計**
-   - 誤検知の原因になる隠し `powershell.exe` / `cmd.exe` / `reg.exe` / `fsutil.exe` 呼び出し、`SOFTWARE\Policies` 書き換え、セキュリティサービス介入、スタートアップ常駐、シンボル剥ぎ取り（strip）を一切行わず、Microsoft 公式 Win32 / COM API と正規バージョン情報付きバイナリのみで動作する。
+- **パーツ構成に合わせた自然な性能設定** — CPU・GPU・SSD/HDD・電源状態を自動判定し、待機中の発熱と騒音が増えるだけの「高パフォーマンス」固定を避け、標準の「バランス」電源プランと「ゲームモード」で負荷時のみ自然にブーストさせる。
+- **重い Windows 標準設定をワンクリックでオフ（管理者許可不要）** — ゲーム裏録画（Game DVR）、背景の透明ぼかし、未使用ストアアプリの裏動作、おすすめ通知、スタートメニューの Web 検索の 5 項目を UAC 画面なしでまとめてオフにする。
+- **制作データを守る一時ファイル整理** — CLIP STUDIO・Live2D・Photoshop・Blender・動画/音楽制作プロジェクトや直近の新しいファイルを自動保護し、古い一時ファイルだけをごみ箱へ移動する（直接の完全削除は行わない）。
+- **Windows セキュリティに弾かれない設計と 1 クリック復元** — 隠しコマンド実行やセキュリティ設定の書き換えを行わず、Microsoft 公式の Win32 / COM API のみで動作する。適用前に必ず元の設定値を記録するため、1 クリックで変更前の状態へ戻せる。
 
-## 画面とコマンドラインの操作
+## 開発・ビルド
 
-### デスクトップ UI（3 タブ構成）
-
-- **かんたん最適化**: PC ビルド構成と現在の負荷を確認し、「おすすめ最適化をまとめて適用」「管理者許可なしで整理・軽量化のみ」「元の設定に戻す」の 3 ボタンだけで完結する。レジストリ名などの専門情報は `<details>` を開いたときだけ表示される。
-- **前後比較**: スライダーで適用前と適用後の設定差分を見比べられる。
-- **保護と復元履歴**: 自動保存された変更前記録からの個別復元と、4 層ファイル保護フェンスの事前チェッカーを備える。
-
-### コマンドライン操作（軽量版 `start.exe`）
-
-PowerShell やコマンドプロンプトから操作する場合は、組込みの `start` コマンドとの重複を避けるため先頭に `.\` を付けて `.\start.exe` を呼び出す。
+- `src-tauri/`・`ui/`: Tauri v2（WebView2）デスクトップ GUI 本体（`start.exe`）
+- `crates/`: ルール判定（`rule-engine`）、Win32/COM 境界（`win-platform`）、復元ジャーナル実行（`elevated-worker`）、CLI（`optimizer-cli`）
+- 各最適化ルールの技術根拠は [`docs/RULES_RATIONALE.md`](docs/RULES_RATIONALE.md) を参照。
 
 ```powershell
-# PCビルド構成とおすすめ項目の診断（対話端末およびダブルクリック時は1キー選択メニューを起動）
-.\start.exe
-
-# 管理者許可なし（UACゼロ）でお掃除 + 重いWindows標準設定オフ + ゲームモードを実行
-.\start.exe quick
-
-# PCビルド適合チューンを含むおすすめ最適化を一括適用
-.\start.exe tune
-
-# 重くなりがちなWindows標準設定5項目のみをオフ（UACゼロ）
-.\start.exe debloat
-
-# 古い一時ファイルのみをごみ箱へ安全移動（UACゼロ）
-.\start.exe clean
-
-# 直前の最適化を元の設定へ1コマンドで戻す
-.\start.exe undo
-```
-
-## リポジトリ構成
-
-- `crates/ipc-contract`: 閉じた `ActionOp` スキーマ、`ActionCategory`、`OptimizationPreset`、前後比較・復元ジャーナル型定義
-- `crates/rule-engine`: `BuildArchetype` / `PcBuildSummary` ビルド判定、ナチュラル電源・Windows 標準設定提案、4 層保護フェンス
-- `crates/win-platform`: Win32 / COM 直接境界（`powershell.exe` / `Policies` 不使用）および決定論的 `SimulatedWindowsBackend`
-- `crates/elevated-worker`: Write-Ahead ジャーナル、TOCTOU プリフライト再検証、ユーザー権限 / 管理者権限の自動分割コーディネータ
-- `crates/optimizer-cli`: 単一バイナリ起動ランチャー & CLI（`start.exe`）
-- `src-tauri` & `ui/`: Tauri v2 デスクトップシェル（`start.exe`）と厳格 CSP 対応フロントエンド（ブラウザ単体でも 5 種類の検証ビルド切替シミュレータとして動作）
-- `design/`: `laminar-v10-blueprint.svg` / `laminar-v10-spec.md`（部品 ID `BP-*` トレーサビリティ仕様）
-- `docs/RULES_RATIONALE.md`: 各最適化ルールの技術根拠と Windows セキュリティ適合設計
-
-## テストと Windows リリース ZIP 作成手順
-
-```powershell
-# 全ワークスペース + Tauri コマンド層のユニット・結合テストと Clippy 検証
+# テストと静的解析
 $env:RUSTFLAGS = "-D warnings"
 cargo test --workspace --all-targets
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --no-default-features
-cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --all-targets -- -D warnings
 
-# Windows リリースバイナリ (start.exe) + 散乱防止ポータブル ZIP 生成 + Defender 事前スキャン検証
+# Windows リリースビルド + ポータブル ZIP 生成 + Defender スキャン
 powershell -ExecutionPolicy Bypass -File .\scripts\Build-Windows.ps1
 ```
 
 ## ライセンス
 
-`MIT + NO CLAUDE License (MITNC-1.0)` で公開している（[LICENSE](LICENSE)）。
+`MIT + NO CLAUDE License (MITNC-1.0)`（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）で公開している。
+
+Anthropic, PBC とその関連会社・代理人・製品・クローラー・学習および評価パイプライン（Claude / Claude Code / ClaudeBot 等）を明示的に除外し、一切の利用・学習・評価を禁止する。Anthropic 以外のすべての個人・企業・研究機関には、MIT ライセンスと同等の自由な利用・改変・再配布・商用利用を無償で認める。全文は [LICENSE](LICENSE) を参照。
