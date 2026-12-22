@@ -34,9 +34,6 @@
       "icons/icon.png",
       "icons/icon.ico"
     ],
-    "externalBin": [
-      "binaries/elevated-worker"
-    ],
     "licenseFile": "../LICENSE"
   }
 }

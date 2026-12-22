@@ -1112,6 +1112,7 @@ pub mod win32 {
         });
 
         let mut has_asio_or_usb_audio = active_services.iter().any(|s| s == "WaveLinkSE")
+            || !enum_reg_subkeys(RegHive::Hklm, r"SOFTWARE\ASIO").is_empty()
             || read_reg_string(RegHive::Hklm, r"SOFTWARE\ASIO", "").is_some()
             || PathBuf::from(r"C:\Program Files\VB\CABLE").exists()
             || PathBuf::from(r"C:\Program Files (x86)\VB\Voicemeeter").exists();

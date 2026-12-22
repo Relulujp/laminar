@@ -154,6 +154,11 @@ pub fn unify_journal_history(raw_journals: Vec<RollbackJournal>) -> Vec<Rollback
 
     for (base_tx, usr_j) in companions {
         if let Some(primary) = primaries.get_mut(&base_tx) {
+            let primary_pending =
+                primary.rolled_back_unix_sec.is_none() && !primary.entries.is_empty();
+            let usr_pending =
+                usr_j.rolled_back_unix_sec.is_none() && !usr_j.entries.is_empty();
+
             let mut combined_entries = usr_j.entries;
             combined_entries.extend(primary.entries.clone());
             primary.entries = combined_entries;
@@ -166,10 +171,7 @@ pub fn unify_journal_history(raw_journals: Vec<RollbackJournal>) -> Vec<Rollback
             if primary.comparison.is_none() {
                 primary.comparison = usr_j.comparison;
             }
-            let primary_pending =
-                primary.rolled_back_unix_sec.is_none() && !primary.entries.is_empty();
-            let usr_pending = usr_j.rolled_back_unix_sec.is_none();
-            if primary_pending && usr_pending {
+            if primary_pending || usr_pending {
                 primary.rolled_back_unix_sec = None;
             }
         } else {

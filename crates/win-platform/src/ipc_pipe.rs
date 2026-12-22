@@ -212,7 +212,7 @@ pub mod win32 {
     };
 
     use super::{
-        INTERNAL_ELEVATED_WORKER_FLAG, build_owner_admin_pipe_sddl, compute_reader_sha256_hex,
+        INTERNAL_ELEVATED_WORKER_FLAG, build_owner_admin_pipe_sddl,
         open_locked_and_verify_sidecar, pipe_path_for_tx, require_pinned_sha256_in_release,
         validate_named_pipe_path,
     };
@@ -906,8 +906,7 @@ pub mod win32 {
                 "failed resolving current executable path: {err}"
             ))
         })?;
-        let mut locked_self = open_locked_and_verify_sidecar(&current_exe, None)?;
-        let _self_digest = compute_reader_sha256_hex(&mut locked_self)?;
+        let locked_self = open_locked_and_verify_sidecar(&current_exe, None)?;
         launch_locked_binary_over_pipe(
             &current_exe,
             locked_self,

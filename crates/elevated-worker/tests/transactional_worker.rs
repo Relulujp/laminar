@@ -3,12 +3,14 @@
 
 use std::process::{Command, Stdio};
 
-use elevated_worker::coordinator::{ElevationStrategy, OptimizerCoordinator};
+use elevated_worker::coordinator::{
+    ElevationStrategy, OptimizerCoordinator, unify_journal_history,
+};
 use elevated_worker::{WorkerError, execute_request};
 use ipc_contract::{
-    ActionOp, ContractError, ExecutionPlan, OptimizationPreset, PROTOCOL_VERSION, RegHive,
-    SafePowerProfile, UndoEntry, WorkerEvent, WorkerRequest, read_length_prefixed_frame,
-    write_length_prefixed_frame,
+    ActionOp, ContractError, ExecutionPlan, JournalScope, OptimizationPreset, PROTOCOL_VERSION,
+    RegHive, RollbackJournal, SafePowerProfile, UndoEntry, WorkerEvent, WorkerRequest,
+    read_length_prefixed_frame, write_length_prefixed_frame,
 };
 use rule_engine::hardware_match::{BuildArchetype, PlanFilter, build_safe_execution_plan};
 use win_platform::mutations::{
@@ -557,4 +559,43 @@ fn integration_9_high_perf_with_hdd_zero_converges_to_zero_issues_in_single_pass
         .scan_system_with_temp_age(Some(24))
         .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(scan_24.hardware.scanned_temp_min_age_hours, 24);
+}
+
+#[test]
+fn integration_10_unify_journal_history_stays_active_when_either_split_side_still_pending() {
+    let rolled_primary = RollbackJournal {
+        tx_id: "tx-partial-1".to_string(),
+        created_unix_sec: 1_796_900_000,
+        restore_point_seq: Some(12),
+        entries: vec![UndoEntry::TcpAutoTuningLevel {
+            previous_level: "disabled".to_string(),
+        }],
+        rolled_back_unix_sec: Some(1_796_900_100),
+        scope: JournalScope::SystemOnly,
+        applied_operations: vec!["RepairTcpAutoTuningToNormal".to_string()],
+        comparison: None,
+    };
+    let pending_usr = RollbackJournal {
+        tx_id: "tx-partial-1-usr".to_string(),
+        created_unix_sec: 1_796_900_000,
+        restore_point_seq: None,
+        entries: vec![UndoEntry::RegistryDword {
+            hive: RegHive::Hkcu,
+            subkey: REG_SUBKEY_GAMEDVR.to_string(),
+            value_name: REG_VAL_APP_CAPTURE_ENABLED.to_string(),
+            previous: Some(1),
+        }],
+        rolled_back_unix_sec: None,
+        scope: JournalScope::UserOnly,
+        applied_operations: vec!["DisableGameDvrBackgroundCaptureOnly".to_string()],
+        comparison: None,
+    };
+
+    let unified = unify_journal_history(vec![rolled_primary, pending_usr]);
+    assert_eq!(unified.len(), 1);
+    assert!(
+        unified[0].is_active(),
+        "unified journal must stay active while companion user entries are still unrolled"
+    );
+    assert_eq!(unified[0].rolled_back_unix_sec, None);
 }

@@ -758,12 +758,18 @@ mod imp {
                 UndoEntry::HddSpinDownSeconds {
                     scheme_guid,
                     previous_ac_seconds,
-                } => write_power_ac_index(
-                    scheme_guid,
-                    &GUID_DISK_SUBGROUP,
-                    &GUID_DISK_IDLE_SETTING,
-                    *previous_ac_seconds,
-                ),
+                } => {
+                    let is_currently_active = get_active_power_scheme_guid()
+                        .ok()
+                        .is_some_and(|cur| cur.eq_ignore_ascii_case(scheme_guid));
+                    write_power_ac_index_with_commit(
+                        scheme_guid,
+                        &GUID_DISK_SUBGROUP,
+                        &GUID_DISK_IDLE_SETTING,
+                        *previous_ac_seconds,
+                        is_currently_active,
+                    )
+                }
                 UndoEntry::UsbHubSelectiveSuspend {
                     hub_instance_id,
                     previous_enabled,
