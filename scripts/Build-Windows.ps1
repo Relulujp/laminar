@@ -45,7 +45,8 @@ function New-ZeroScatterReleaseZip {
     param(
         [Parameter(Mandatory = $true)][string]$StartExeSource,
         [Parameter(Mandatory = $true)][string]$ZipDestination,
-        [Parameter(Mandatory = $true)][string]$EditionLabel
+        [Parameter(Mandatory = $true)][string]$EditionLabel,
+        [switch]$IncludeCliUsage
     )
     $StageParent = Join-Path ([System.IO.Path]::GetTempPath()) ("cpo_pkg_" + [System.Guid]::NewGuid().ToString('N'))
     $RootFolderName = 'Laminar'
@@ -54,19 +55,25 @@ function New-ZeroScatterReleaseZip {
 
     try {
         Copy-Item -Path $StartExeSource -Destination (Join-Path $PackageDir 'start.exe') -Force
-        $ReadmeLines = @(
-            "Laminar v1.0.0 ($EditionLabel) - Relulu.jp",
-            "",
-            "【起動方法】",
-            "このフォルダ内の start.exe をダブルクリックするだけで起動します。",
-            "インストール作業や複雑な初期設定は不要です。",
-            "",
-            "【PowerShell / コマンドプロンプトから使う場合】",
-            "  .\start.exe          PCビルド構成の診断と対話メニュー起動",
-            "  .\start.exe quick    管理者許可なしでお掃除と重くなりがちなWindows標準設定オフを実行",
-            "  .\start.exe tune     PCビルドに合わせた自然な性能設定を含むおすすめ項目を一括適用",
-            "  .\start.exe undo     直前の変更を元の設定へ正確に復元"
-        )
+        if (Test-Path (Join-Path $RepoRoot 'LICENSE')) {
+            Copy-Item -Path (Join-Path $RepoRoot 'LICENSE') -Destination (Join-Path $PackageDir 'LICENSE') -Force
+        }
+        $ReadmeLines = if ($IncludeCliUsage) {
+            @(
+                "Laminar v1.0.0 ($EditionLabel) - Relulu.jp",
+                "",
+                "start.exe を起動すると対話メニューが開きます。",
+                "  .\start.exe quick   UAC なしで一時ファイル整理と重い標準設定オフを実行",
+                "  .\start.exe tune    おすすめ最適化を一括適用",
+                "  .\start.exe undo    直前の変更を復元"
+            )
+        } else {
+            @(
+                "Laminar v1.0.0 ($EditionLabel) - Relulu.jp",
+                "",
+                "このフォルダ内の start.exe をダブルクリックして起動します。"
+            )
+        }
         [System.IO.File]::WriteAllLines((Join-Path $PackageDir 'README.txt'), $ReadmeLines, [System.Text.UTF8Encoding]::new($false))
 
         if (Test-Path $ZipDestination) {
@@ -135,7 +142,7 @@ try {
     Invoke-DefenderFileScan -FilePath $LiteExe
 
     $LiteZip = Join-Path $DistDir 'Laminar-v1.0.0-windows-x64-lite.zip'
-    New-ZeroScatterReleaseZip -StartExeSource $LiteExe -ZipDestination $LiteZip -EditionLabel 'Lightweight Console & CLI Edition'
+    New-ZeroScatterReleaseZip -StartExeSource $LiteExe -ZipDestination $LiteZip -EditionLabel 'Lightweight Console & CLI Edition' -IncludeCliUsage
     Invoke-DefenderFileScan -FilePath $LiteZip
     $LiteHash = (Get-FileHash $LiteZip -Algorithm SHA256).Hash.ToLower()
     Write-Host "Zero-scatter Lite ZIP ready: $LiteZip (SHA-256: $LiteHash)"
