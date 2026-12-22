@@ -4,7 +4,7 @@ Windows 10 / 11（64-bit）向けの PC 最適化・定期メンテナンスア�
 
 ## 使い方
 
-1. [Releases](../../releases/latest) から `Laminar-v1.0.0-windows-x64.zip` をダウンロードして展開します。
+1. [Releases](https://github.com/Relulujp/laminar/releases/latest) から `Laminar-v1.0.0-windows-x64.zip` をダウンロードして展開します。
 2. `Laminar` フォルダ内の `start.exe` を起動し、画面から実行します。変更は「元の設定に戻す」で復元できます。
 
 ## できること

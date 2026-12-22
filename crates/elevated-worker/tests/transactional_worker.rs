@@ -599,3 +599,22 @@ fn integration_10_unify_journal_history_stays_active_when_either_split_side_stil
     );
     assert_eq!(unified[0].rolled_back_unix_sec, None);
 }
+
+#[test]
+fn integration_11_admin_failure_before_user_ops_leaves_temp_files_and_hkcu_untouched() {
+    let mut sim = SimulatedWindowsBackend::default_creator_workstation();
+    // Fail the very first admin step (simulating UAC cancel / admin error).
+    sim.fail_on_apply_call_index = Some(0);
+
+    let coord = OptimizerCoordinator::new(sim, ElevationStrategy::SimulatedSplitIpc);
+    let res = coord.execute_filtered(&PlanFilter::default());
+    assert!(res.is_err());
+
+    let after = coord.scan_system().unwrap_or_else(|e| panic!("{e}"));
+    // Neither temp files nor HKCU settings should have been touched before admin step succeeded.
+    assert_eq!(after.cleanup_summary.safe_file_count, 1);
+    assert!(after.hardware.game_dvr_background_capture_enabled);
+    assert!(after.hardware.background_uwp_apps_enabled);
+    assert!(after.hardware.desktop_transparency_enabled);
+    assert!(!after.hardware.game_mode_enabled);
+}

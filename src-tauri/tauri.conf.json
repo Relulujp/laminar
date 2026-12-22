@@ -28,6 +28,8 @@
   },
   "bundle": {
     "active": false,
+    "publisher": "Relulu.jp",
+    "copyright": "Copyright (c) 2026 Relulu.jp",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
