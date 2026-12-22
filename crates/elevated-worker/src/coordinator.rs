@@ -154,6 +154,11 @@ pub fn unify_journal_history(raw_journals: Vec<RollbackJournal>) -> Vec<Rollback
 
     for (base_tx, usr_j) in companions {
         if let Some(primary) = primaries.get_mut(&base_tx) {
+            let primary_pending =
+                primary.rolled_back_unix_sec.is_none() && !primary.entries.is_empty();
+            let usr_pending =
+                usr_j.rolled_back_unix_sec.is_none() && !usr_j.entries.is_empty();
+
             let mut combined_entries = usr_j.entries;
             combined_entries.extend(primary.entries.clone());
             primary.entries = combined_entries;
@@ -166,10 +171,7 @@ pub fn unify_journal_history(raw_journals: Vec<RollbackJournal>) -> Vec<Rollback
             if primary.comparison.is_none() {
                 primary.comparison = usr_j.comparison;
             }
-            let primary_pending =
-                primary.rolled_back_unix_sec.is_none() && !primary.entries.is_empty();
-            let usr_pending = usr_j.rolled_back_unix_sec.is_none();
-            if primary_pending && usr_pending {
+            if primary_pending || usr_pending {
                 primary.rolled_back_unix_sec = None;
             }
         } else {
@@ -545,6 +547,27 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
         self.scan_system_with_temp_age(None)
     }
 
+    fn probe_snapshot_with_temp_age(
+        backend: &B,
+        min_temp_age_hours: u32,
+    ) -> Result<(HardwareSnapshot, CleanupScanSummary), String> {
+        let effective_age = min_temp_age_hours.max(24);
+        let mut hardware = backend
+            .probe_hardware_snapshot()
+            .map_err(|err| err.to_string())?;
+        hardware.running_processes = backend
+            .probe_running_processes()
+            .map_err(|err| err.to_string())?;
+        let cleanup_summary = backend
+            .scan_temp_cleanup(effective_age)
+            .map_err(|err| err.to_string())?;
+        hardware.has_scanned_temp = true;
+        hardware.scanned_temp_min_age_hours = effective_age;
+        hardware.reclaimable_temp_count = cleanup_summary.safe_file_count;
+        hardware.reclaimable_temp_bytes = cleanup_summary.reclaimable_bytes;
+        Ok((hardware, cleanup_summary))
+    }
+
     /// Runs a read-only hardware, PC build summary, preflight, custom-age temp-fence, and unified journal scan.
     ///
     /// # Errors
@@ -560,21 +583,8 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
             .backend
             .lock()
             .map_err(|_| "platform backend mutex poisoned".to_string())?;
-        let mut hardware = guard
-            .probe_hardware_snapshot()
-            .map_err(|err| err.to_string())?;
-        let running = guard
-            .probe_running_processes()
-            .map_err(|err| err.to_string())?;
-        hardware.running_processes = running;
-
-        let cleanup_summary = guard
-            .scan_temp_cleanup(effective_age)
-            .map_err(|err| err.to_string())?;
-        hardware.has_scanned_temp = true;
-        hardware.scanned_temp_min_age_hours = effective_age;
-        hardware.reclaimable_temp_count = cleanup_summary.safe_file_count;
-        hardware.reclaimable_temp_bytes = cleanup_summary.reclaimable_bytes;
+        let (hardware, cleanup_summary) =
+            Self::probe_snapshot_with_temp_age(&*guard, effective_age)?;
 
         let build_summary = synthesize_build_summary(&hardware);
         let preflight = check_preflight_processes(&hardware.running_processes);
@@ -620,24 +630,7 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
     /// # Errors
     /// Returns an error string if hardware or custom-age temp scanning fails.
     pub fn preview_filtered_plan(&self, filter: &PlanFilter) -> Result<EvaluatedPlan, String> {
-        let mut scan = self.scan_system()?;
-        let requested_age = filter
-            .min_temp_age_hours
-            .unwrap_or(DEFAULT_SAFE_TEMP_MIN_AGE_HOURS);
-        if requested_age != DEFAULT_SAFE_TEMP_MIN_AGE_HOURS {
-            let guard = self
-                .backend
-                .lock()
-                .map_err(|_| "platform backend mutex poisoned".to_string())?;
-            let custom_temp = guard
-                .scan_temp_cleanup(requested_age)
-                .map_err(|err| err.to_string())?;
-            scan.hardware.has_scanned_temp = true;
-            scan.hardware.scanned_temp_min_age_hours = requested_age;
-            scan.hardware.reclaimable_temp_count = custom_temp.safe_file_count;
-            scan.hardware.reclaimable_temp_bytes = custom_temp.reclaimable_bytes;
-        }
-
+        let scan = self.scan_system_with_temp_age(filter.min_temp_age_hours)?;
         let tx_num = self
             .next_tx_counter
             .lock()
@@ -803,7 +796,8 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
         }
     }
 
-    fn verify_worker_events(events: &[WorkerEvent]) -> Result<(), String> {
+    fn verify_worker_events(events: &[WorkerEvent], expect_rollback: bool) -> Result<(), String> {
+        let mut saw_expected_completion = false;
         for ev in events {
             match ev {
                 WorkerEvent::PreflightBlocked {
@@ -822,8 +816,17 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
                         "ステップ {failed_step} でエラーが発生したため ({reason})、それ以前の変更をすべて元の状態へ自動復元した"
                     ));
                 }
+                WorkerEvent::TransactionCommitted { .. } if !expect_rollback => {
+                    saw_expected_completion = true;
+                }
+                WorkerEvent::ManualRollbackCompleted { .. } if expect_rollback => {
+                    saw_expected_completion = true;
+                }
                 _ => {}
             }
+        }
+        if !saw_expected_completion {
+            return Err("ワーカーが正常完了イベントを返さず終了したため処理を中断した".to_string());
         }
         Ok(())
     }
@@ -848,19 +851,7 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
             .min_temp_age_hours
             .unwrap_or(DEFAULT_SAFE_TEMP_MIN_AGE_HOURS);
 
-        let mut before_hw = backend_guard
-            .probe_hardware_snapshot()
-            .map_err(|err| err.to_string())?;
-        before_hw.running_processes = backend_guard
-            .probe_running_processes()
-            .map_err(|err| err.to_string())?;
-        let temp_before = backend_guard
-            .scan_temp_cleanup(temp_age)
-            .map_err(|err| err.to_string())?;
-        before_hw.has_scanned_temp = true;
-        before_hw.scanned_temp_min_age_hours = temp_age;
-        before_hw.reclaimable_temp_count = temp_before.safe_file_count;
-        before_hw.reclaimable_temp_bytes = temp_before.reclaimable_bytes;
+        let (before_hw, _) = Self::probe_snapshot_with_temp_age(&*backend_guard, temp_age)?;
 
         let before_baseline = snapshot_baseline(&before_hw);
         let evaluated = build_filtered_execution_plan(&before_hw, tx_id.clone(), filter);
@@ -920,7 +911,7 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
 
                 match elevated_outcome {
                     Ok(admin_events) => {
-                        if let Err(err_msg) = Self::verify_worker_events(&admin_events) {
+                        if let Err(err_msg) = Self::verify_worker_events(&admin_events, false) {
                             if let Some(ref usr_tx) = user_tx_for_emergency_rb {
                                 let mut rb_sink = Vec::new();
                                 let _ = execute_request(
@@ -957,7 +948,7 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
                 &mut combined_events,
             )
             .map_err(|err| err.to_string())?;
-            Self::verify_worker_events(&combined_events)?;
+            Self::verify_worker_events(&combined_events, false)?;
         }
 
         let freed_bytes: u64 = combined_events
@@ -968,19 +959,7 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
             })
             .sum();
 
-        let mut after_hw = backend_guard
-            .probe_hardware_snapshot()
-            .map_err(|err| err.to_string())?;
-        after_hw.running_processes = backend_guard
-            .probe_running_processes()
-            .map_err(|err| err.to_string())?;
-        let temp_after = backend_guard
-            .scan_temp_cleanup(temp_age)
-            .map_err(|err| err.to_string())?;
-        after_hw.has_scanned_temp = true;
-        after_hw.scanned_temp_min_age_hours = temp_age;
-        after_hw.reclaimable_temp_count = temp_after.safe_file_count;
-        after_hw.reclaimable_temp_bytes = temp_after.reclaimable_bytes;
+        let (after_hw, _) = Self::probe_snapshot_with_temp_age(&*backend_guard, temp_age)?;
 
         let after_baseline = snapshot_baseline(&after_hw);
         let comparison = build_before_after_comparison(
@@ -1117,7 +1096,7 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
                     .map_err(|err| err.to_string())?;
                 evs
             };
-            Self::verify_worker_events(&primary_events)?;
+            Self::verify_worker_events(&primary_events, true)?;
             events.extend(primary_events);
         }
 
@@ -1133,7 +1112,7 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
                 &mut usr_events,
             )
             .map_err(|err| err.to_string())?;
-            Self::verify_worker_events(&usr_events)?;
+            Self::verify_worker_events(&usr_events, true)?;
             events.extend(usr_events);
         }
 
@@ -1163,5 +1142,45 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
             used_elevation,
             events,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ipc_contract::WorkerEvent;
+    use win_platform::SimulatedWindowsBackend;
+
+    use super::OptimizerCoordinator;
+
+    #[test]
+    fn verify_worker_events_rejects_missing_terminal_completion_event() {
+        assert!(
+            OptimizerCoordinator::<SimulatedWindowsBackend>::verify_worker_events(&[], false)
+                .is_err()
+        );
+        assert!(
+            OptimizerCoordinator::<SimulatedWindowsBackend>::verify_worker_events(&[], true)
+                .is_err()
+        );
+        assert!(
+            OptimizerCoordinator::<SimulatedWindowsBackend>::verify_worker_events(
+                &[WorkerEvent::TransactionCommitted {
+                    tx_id: "tx-1".to_string(),
+                    freed_bytes: 0,
+                }],
+                false
+            )
+            .is_ok()
+        );
+        assert!(
+            OptimizerCoordinator::<SimulatedWindowsBackend>::verify_worker_events(
+                &[WorkerEvent::ManualRollbackCompleted {
+                    tx_id: "tx-1".to_string(),
+                    restored_count: 1,
+                }],
+                true
+            )
+            .is_ok()
+        );
     }
 }

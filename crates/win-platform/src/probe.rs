@@ -423,8 +423,8 @@ pub mod win32 {
         win32::{
             GUID_DISK_IDLE_SETTING, GUID_DISK_SUBGROUP, GUID_PCIE_LSPM_SETTING,
             GUID_PCIEXPRESS_SUBGROUP, enum_reg_subkeys, get_active_power_scheme_guid,
-            read_power_ac_index, read_reg_dword, read_reg_string, reg_key_exists,
-            run_netsh_tcp_hidden,
+            read_power_ac_index, read_reg_bool_flag, read_reg_dword, read_reg_string,
+            reg_key_exists, run_netsh_tcp_hidden,
         },
     };
 
@@ -1046,6 +1046,19 @@ pub mod win32 {
         }
     }
 
+    /// Queries only the system drive free/total bytes via `GetDiskFreeSpaceExW` without opening
+    /// raw disk handles or sending storage IOCTLs (prevents waking sleeping HDDs during live polling).
+    pub fn probe_system_drive_space() -> (char, u64, u64) {
+        let letter = std::env::var("SystemDrive")
+            .ok()
+            .and_then(|s| s.chars().next())
+            .filter(char::is_ascii_alphabetic)
+            .map_or('C', |c| c.to_ascii_uppercase());
+        let root = to_wide(&format!(r"{letter}:\"));
+        let (total_bytes, free_bytes) = query_volume_capacity_bytes(&root);
+        (letter, free_bytes, total_bytes)
+    }
+
     /// Probes fixed logical volumes, capacity, and `NVMe` / SATA SSD / Spinning HDD media class + TRIM status.
     pub fn probe_fixed_disks() -> Vec<DiskProfile> {
         let trim_disabled = read_reg_dword(
@@ -1112,6 +1125,7 @@ pub mod win32 {
         });
 
         let mut has_asio_or_usb_audio = active_services.iter().any(|s| s == "WaveLinkSE")
+            || !enum_reg_subkeys(RegHive::Hklm, r"SOFTWARE\ASIO").is_empty()
             || read_reg_string(RegHive::Hklm, r"SOFTWARE\ASIO", "").is_some()
             || PathBuf::from(r"C:\Program Files\VB\CABLE").exists()
             || PathBuf::from(r"C:\Program Files (x86)\VB\Voicemeeter").exists();
@@ -1140,10 +1154,10 @@ pub mod win32 {
                 }
 
                 let current_ss =
-                    read_reg_dword(RegHive::Hklm, &dev_params_subkey, "SelectiveSuspendEnabled")
+                    read_reg_bool_flag(RegHive::Hklm, &dev_params_subkey, "SelectiveSuspendEnabled")
                         .ok()
                         .flatten();
-                if current_ss == Some(0) {
+                if current_ss == Some(false) {
                     continue;
                 }
 

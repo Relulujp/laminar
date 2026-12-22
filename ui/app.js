@@ -9,15 +9,17 @@
   const SAVER_GUID = "a1841308-3541-4fab-bc81-f71556f20b4a";
 
   const PROTECTED_EXTENSIONS = [
-    ".clip", ".lip", ".cmc", ".psd", ".psb", ".ai", ".cmo3", ".can3", ".moc3",
-    ".blend", ".blend1", ".fbx", ".pmx", ".vrm", ".prproj", ".aep", ".drp",
-    ".als", ".flp", ".rpp", ".cpr", ".wav", ".flac", ".json", ".ini", ".cfg",
-    ".sqlite", ".db"
+    "clip", "lip", "cmc", "psd", "psb", "ai", "prproj", "aep", "blend", "blend1",
+    "kra", "sai2", "live2d", "cmo3", "can3", "als", "cpr", "rpp", "flp",
+    "wav", "flac", "icc", "icm"
   ];
-  const PROTECTED_KEYWORDS = [
-    "autosave", "recovery", "backup", "project", "session", "obs-studio",
-    "celsys", "clipstudio", "live2d", "cubism", "adobe", "blender",
-    "davinci", "wacom", "cookies", "login data"
+  const PROTECTED_PATH_SEGMENTS = [
+    "obs-studio", "celsys", "celsysuserdata", "adobe", "blender foundation",
+    "live2d", "vst3", "steinberg", "vtube studio", "elgato", "vb-audio",
+    "wacom", "cookies", "local storage", "indexeddb"
+  ];
+  const PROTECTED_SYSTEM_SEGMENTS = [
+    "system32", "syswow64", "program files", "program files (x86)", "winsxs"
   ];
 
   const tauriInvoke =
@@ -236,19 +238,49 @@
     if (isLocked) {
       return { safe: false, rule: "使用中ロック保護 (開いているファイルを維持)" };
     }
-    const lower = String(path || "").toLowerCase();
-    for (let i = 0; i < PROTECTED_EXTENSIONS.length; i += 1) {
-      if (lower.endsWith(PROTECTED_EXTENSIONS[i])) {
-        return { safe: false, rule: "制作プロジェクト拡張子保護 (" + PROTECTED_EXTENSIONS[i] + ")" };
+    const trimmed = String(path || "").trim();
+    if (!trimmed) {
+      return { safe: false, rule: "経路安全保護 (空パス)" };
+    }
+    const segments = trimmed
+      .replace(/\\/g, "/")
+      .toLowerCase()
+      .split("/")
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.length > 0; });
+    if (segments.length === 0) {
+      return { safe: false, rule: "経路安全保護 (空パス)" };
+    }
+
+    for (let i = 0; i < segments.length; i += 1) {
+      const seg = segments[i];
+      if (seg === "..") {
+        return { safe: false, rule: "経路安全保護 (上位参照を拒否)" };
+      }
+      if (PROTECTED_SYSTEM_SEGMENTS.includes(seg)) {
+        return { safe: false, rule: "Windowsシステム領域保護 (" + seg + ")" };
+      }
+      for (let j = 0; j < PROTECTED_PATH_SEGMENTS.length; j += 1) {
+        if (seg === PROTECTED_PATH_SEGMENTS[j] || seg.includes(PROTECTED_PATH_SEGMENTS[j])) {
+          return { safe: false, rule: "制作アプリ・ログイン領域保護 (" + PROTECTED_PATH_SEGMENTS[j] + ")" };
+        }
       }
     }
-    for (let i = 0; i < PROTECTED_KEYWORDS.length; i += 1) {
-      if (lower.includes(PROTECTED_KEYWORDS[i])) {
-        return { safe: false, rule: "制作・ログイン経路保護 (" + PROTECTED_KEYWORDS[i] + ")" };
+
+    const filename = segments[segments.length - 1];
+    const parts = filename.split(".");
+    if (parts.length < 2 || !parts[0]) {
+      return { safe: false, rule: "拡張子なし安全保護" };
+    }
+    for (let i = 1; i < parts.length; i += 1) {
+      if (PROTECTED_EXTENSIONS.includes(parts[i])) {
+        return { safe: false, rule: "制作プロジェクト拡張子保護 (." + parts[i] + ")" };
       }
     }
-    if (ageHours < minAgeHours) {
-      return { safe: false, rule: "経過時間保護 (" + minAgeHours + "時間未満の新しいファイルを維持)" };
+
+    const effectiveMinAge = Math.max(24, Number(minAgeHours || 72));
+    if (Number(minAgeHours || 0) < 24 || Number(ageHours || 0) < effectiveMinAge) {
+      return { safe: false, rule: "経過時間保護 (" + effectiveMinAge + "時間未満の新しいファイルを維持)" };
     }
     return { safe: true, rule: "ごみ箱へ安全移動可能 (エクスプローラーから復元可)" };
   }
@@ -1004,6 +1036,8 @@
 
   /* ==================== UI STATE & DOM RENDERING ==================== */
   const uiState = {
+    busy: false,
+    telemetryInFlight: false,
     liveEnabled: true,
     cpuHistory: [13.2, 14.0, 12.8, 14.6, 13.5, 13.9],
     uncheckedSelectionIds: new Set(),
@@ -1206,7 +1240,7 @@
     });
   }
 
-  function renderComparisonView(comparison, fallbackHw) {
+  function renderComparisonView(comparison, fallbackHw, cleanupSummary, plannedOpsCount) {
     const beforeCards = el("compare-before-cards");
     const afterCards = el("compare-after-cards");
     const tbody = el("compare-rows-tbody");
@@ -1217,6 +1251,13 @@
     let cmp = comparison;
     if (!cmp && fallbackHw) {
       const base = simBaseline(fallbackHw);
+      if (cleanupSummary) {
+        base.reclaimable_temp_bytes = Number(cleanupSummary.reclaimable_bytes || 0);
+        base.reclaimable_temp_count = Number(cleanupSummary.safe_file_count || 0);
+      }
+      if (typeof plannedOpsCount === "number") {
+        base.actionable_issue_count = plannedOpsCount;
+      }
       const projected = Object.assign({}, base, {
         active_power_scheme_guid: NATURAL_BALANCED_GUID,
         active_pcie_lspm_ac: fallbackHw.on_battery ? null : 0,
@@ -1429,20 +1470,20 @@
       return opCategory(op) === "natural_build_tune" && !uiState.uncheckedSelectionIds.has(opSelectionId(op));
     });
 
-    el("btn-apply-recommended").disabled = blocked || activeOps.length === 0;
+    el("btn-apply-recommended").disabled = uiState.busy || blocked || activeOps.length === 0;
     el("btn-apply-recommended").textContent =
       activeOps.length > 0
         ? "おすすめ最適化をまとめて適用 (" + activeOps.length + "件)"
         : "すべて最適な状態 (変更不要)";
 
-    el("btn-apply-no-uac").disabled = blocked || zeroUacOps.length === 0;
+    el("btn-apply-no-uac").disabled = uiState.busy || blocked || zeroUacOps.length === 0;
     el("btn-apply-no-uac").textContent =
       "管理者許可なしで整理・軽量化のみ (" + zeroUacOps.length + "件)";
 
-    el("btn-run-clean-only").disabled = blocked || cleanOps.length === 0;
-    el("btn-run-win-only").disabled = blocked || winOps.length === 0;
-    el("btn-run-build-only").disabled = blocked || buildOps.length === 0;
-    el("btn-undo-latest").disabled = blocked || !scan.latest_journal;
+    el("btn-run-clean-only").disabled = uiState.busy || blocked || cleanOps.length === 0;
+    el("btn-run-win-only").disabled = uiState.busy || blocked || winOps.length === 0;
+    el("btn-run-build-only").disabled = uiState.busy || blocked || buildOps.length === 0;
+    el("btn-undo-latest").disabled = uiState.busy || blocked || !scan.latest_journal;
   }
 
   function renderFullDashboard(scan, plan) {
@@ -1529,7 +1570,7 @@
       });
     }
 
-    renderComparisonView(scan.latest_comparison, scan.hardware);
+    renderComparisonView(scan.latest_comparison, scan.hardware, cs, allOps.length);
     renderSafetyAndJournals(scan);
     updateActionButtonsState();
   }
@@ -1546,14 +1587,19 @@
     }
   }
 
-  async function handleExecute(preset, extraOnlyKeys) {
+  async function handleExecute(preset, extraOnlyKeys, respectPillarChecks) {
+    if (uiState.busy) return;
     const minAge = Number(el("select-temp-age").value || 72);
     const allOps =
       (uiState.latestPlan && uiState.latestPlan.execution_plan)
         ? uiState.latestPlan.execution_plan.operations
         : [];
-    const skipKeys = extraOnlyKeys ? Array.from(uiState.uncheckedSelectionIds) : collectActiveSkipKeys(allOps);
+    const skipKeys = respectPillarChecks
+      ? collectActiveSkipKeys(allOps)
+      : Array.from(uiState.uncheckedSelectionIds);
 
+    uiState.busy = true;
+    updateActionButtonsState();
     try {
       const res = await apiExecuteFilter({
         preset: preset,
@@ -1569,10 +1615,16 @@
       await refreshAll();
     } catch (err) {
       showBanner(String(err && err.message ? err.message : err), "warn");
+    } finally {
+      uiState.busy = false;
+      updateActionButtonsState();
     }
   }
 
   async function handleRollback(txId) {
+    if (uiState.busy) return;
+    uiState.busy = true;
+    updateActionButtonsState();
     try {
       const res = await apiRollback(txId);
       showBanner(
@@ -1582,6 +1634,9 @@
       await refreshAll();
     } catch (err) {
       showBanner(String(err && err.message ? err.message : err), "warn");
+    } finally {
+      uiState.busy = false;
+      updateActionButtonsState();
     }
   }
 
@@ -1657,10 +1712,12 @@
     });
 
     el("btn-rescan").addEventListener("click", function () {
+      if (uiState.busy) return;
       refreshAll();
     });
 
     el("select-temp-age").addEventListener("change", function () {
+      if (uiState.busy) return;
       refreshAll();
     });
 
@@ -1669,22 +1726,22 @@
     });
 
     el("btn-apply-recommended").addEventListener("click", function () {
-      handleExecute("recommended_all", null);
+      handleExecute("recommended_all", null, true);
     });
     el("btn-apply-no-uac").addEventListener("click", function () {
-      handleExecute("quick_hygiene_no_uac", null);
+      handleExecute("quick_hygiene_no_uac", null, true);
     });
     el("btn-undo-latest").addEventListener("click", function () {
       handleRollback(null);
     });
     el("btn-run-clean-only").addEventListener("click", function () {
-      handleExecute("quick_hygiene_no_uac", ["temp"]);
+      handleExecute("quick_hygiene_no_uac", ["temp"], false);
     });
     el("btn-run-win-only").addEventListener("click", function () {
-      handleExecute("windows_defaults_only", null);
+      handleExecute("windows_defaults_only", null, false);
     });
     el("btn-run-build-only").addEventListener("click", function () {
-      handleExecute("natural_build_only", null);
+      handleExecute("natural_build_only", null, false);
     });
 
     const splitRange = el("compare-split-range");
@@ -1731,8 +1788,14 @@
     });
 
     setInterval(function () {
-      if (!uiState.liveEnabled || document.hidden) return;
-      apiPollTelemetry().then(renderTelemetry).catch(function () {});
+      if (!uiState.liveEnabled || uiState.busy || uiState.telemetryInFlight || document.hidden) return;
+      uiState.telemetryInFlight = true;
+      apiPollTelemetry()
+        .then(renderTelemetry)
+        .catch(function () {})
+        .finally(function () {
+          uiState.telemetryInFlight = false;
+        });
     }, 2000);
   }
 

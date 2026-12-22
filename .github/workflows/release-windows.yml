@@ -35,40 +35,8 @@ jobs:
           cargo test --manifest-path src-tauri/Cargo.toml --no-default-features
           cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --all-targets -- -D warnings
 
-      - name: Build elevated-worker sidecar for Tauri Desktop GUI bundle
+      - name: Build Windows portable Tauri v2 WebView2 Desktop GUI (start.exe)
         run: |
-          cargo build --release --target x86_64-pc-windows-msvc -p elevated-worker -p optimizer-cli
-          New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
-          Copy-Item `
-            target/x86_64-pc-windows-msvc/release/elevated-worker.exe `
-            src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe -Force
-
-      - name: Verify zero Windows Defender heuristic detections on sidecar before signing
-        run: |
-          $mp = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
-          if (Test-Path $mp) {
-            & $mp -Scan -ScanType 3 -File (Resolve-Path src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe).Path -DisableRemediation
-            if ($LASTEXITCODE -ne 0) { throw "Windows Defender flagged elevated-worker sidecar" }
-          }
-
-      - name: Sign elevated-worker sidecar with Azure Trusted Signing
-        if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
-        uses: azure/trusted-signing-action@v0.5.1
-        with:
-          endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
-          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
-          files-folder: src-tauri/binaries
-          files-folder-filter: exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-
-      - name: Compute post-signature sidecar SHA-256 and build Windows portable Tauri v2 WebView2 Desktop GUI (start.exe)
-        run: |
-          $hash = (Get-FileHash src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
-          Write-Host "Pinned elevated-worker SHA-256: $hash"
-          $env:CREATOR_OPT_WORKER_SHA256 = $hash
           npx --yes @tauri-apps/cli@^2.0.0 build --no-bundle --target x86_64-pc-windows-msvc
 
       - name: Sign Tauri Desktop GUI start.exe when Azure Trusted Signing is configured

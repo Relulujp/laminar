@@ -151,26 +151,12 @@ try {
         return
     }
 
-    Write-Host '[2/4] Building elevated-worker.exe sidecar and pinning SHA-256...'
-    cargo build --release --target x86_64-pc-windows-msvc -p elevated-worker
-    if ($LASTEXITCODE -ne 0) { throw 'elevated-worker.exe build failed' }
-
-    $BinDir = Join-Path $RepoRoot 'src-tauri/binaries'
-    New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-    $SidecarTarget = Join-Path $BinDir 'elevated-worker-x86_64-pc-windows-msvc.exe'
-    Copy-Item 'target/x86_64-pc-windows-msvc/release/elevated-worker.exe' $SidecarTarget -Force
-    Invoke-DefenderFileScan -FilePath $SidecarTarget
-
-    $WorkerHash = (Get-FileHash $SidecarTarget -Algorithm SHA256).Hash.ToLower()
-    $env:CREATOR_OPT_WORKER_SHA256 = $WorkerHash
-    Write-Host "Pinned CREATOR_OPT_WORKER_SHA256 = $WorkerHash"
-
     if (Get-Command cargo-tauri -ErrorAction SilentlyContinue) {
-        Write-Host '[3/4] Building portable Windows Tauri v2 desktop start.exe...'
+        Write-Host '[2/3] Building portable Windows Tauri v2 desktop start.exe...'
         cargo tauri build --no-bundle --target x86_64-pc-windows-msvc
         if ($LASTEXITCODE -ne 0) { throw 'cargo tauri build failed' }
     } else {
-        Write-Host '[3/4] cargo-tauri not installed; building portable Windows Tauri desktop start.exe...'
+        Write-Host '[2/3] cargo-tauri not installed; building portable Windows Tauri desktop start.exe...'
         cargo build --release --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
         if ($LASTEXITCODE -ne 0) { throw 'src-tauri start.exe build failed' }
     }
@@ -179,13 +165,13 @@ try {
     if (Test-Path $GuiBin) {
         Invoke-DefenderFileScan -FilePath $GuiBin
         $PortableGuiZip = Join-Path $DistDir 'Laminar-v1.0.0-windows-x64.zip'
-        New-ZeroScatterReleaseZip -StartExeSource $GuiBin -ZipDestination $PortableGuiZip -EditionLabel 'Desktop GUI Edition'
+        New-ZeroScatterReleaseZip -StartExeSource $GuiBin -ZipDestination $PortableGuiZip -EditionLabel 'Windows Portable Edition'
         Invoke-DefenderFileScan -FilePath $PortableGuiZip
         $GuiZipHash = (Get-FileHash $PortableGuiZip -Algorithm SHA256).Hash.ToLower()
         Write-Host "Zero-scatter Desktop GUI ZIP ready: $PortableGuiZip (SHA-256: $GuiZipHash)"
     }
 
-    Write-Host '[4/4] Windows-only portable ZIP build and Defender checks completed.'
+    Write-Host '[3/3] Windows-only portable ZIP build and Defender checks completed.'
 } finally {
     Pop-Location
 }

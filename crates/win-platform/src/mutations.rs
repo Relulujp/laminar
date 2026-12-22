@@ -285,6 +285,7 @@ pub mod win32 {
     const KEY_READ: u32 = 0x20019;
     const KEY_SET_VALUE: u32 = 0x0002;
     const REG_DWORD: u32 = 4;
+    const REG_BINARY: u32 = 3;
     const REG_SZ: u32 = 1;
     const REG_EXPAND_SZ: u32 = 2;
     const REG_OPTION_NON_VOLATILE: u32 = 0;
@@ -841,6 +842,69 @@ pub mod win32 {
             });
         }
         Ok(Some(raw_val))
+    }
+
+    /// Reads a boolean flag stored as either `REG_DWORD` or 1-byte `REG_BINARY`
+    /// (common for Windows USB `Device Parameters\SelectiveSuspendEnabled`), returning `Ok(None)` if absent.
+    pub fn read_reg_bool_flag(
+        hive: RegHive,
+        subkey: &str,
+        value_name: &str,
+    ) -> Result<Option<bool>, PlatformError> {
+        let subkey_w = to_wide(subkey);
+        let value_w = to_wide(value_name);
+        let mut hkey: HKey = 0;
+
+        // SAFETY: `subkey_w` is NUL-terminated UTF-16.
+        let open_rc = unsafe {
+            RegOpenKeyExW(root_hkey(hive), subkey_w.as_ptr(), 0, KEY_READ, &raw mut hkey)
+        };
+        if open_rc == ERROR_FILE_NOT_FOUND {
+            return Ok(None);
+        }
+        if open_rc != ERROR_SUCCESS {
+            return Err(PlatformError::MutationFailed {
+                op_summary: format!("RegOpenKeyExW({subkey})"),
+                reason: format!("LSTATUS {open_rc}"),
+            });
+        }
+
+        let mut reg_type: u32 = 0;
+        let mut buf = [0_u8; 4];
+        let mut byte_len: u32 = 4;
+        // SAFETY: `hkey` is open with `KEY_READ` and `buf` provides 4 bytes for DWORD or 1-byte REG_BINARY.
+        let query_rc = unsafe {
+            RegQueryValueExW(
+                hkey,
+                value_w.as_ptr(),
+                ptr::null(),
+                &raw mut reg_type,
+                buf.as_mut_ptr(),
+                &raw mut byte_len,
+            )
+        };
+        // SAFETY: Closes opened registry key handle.
+        unsafe {
+            let _ = RegCloseKey(hkey);
+        }
+
+        if query_rc == ERROR_FILE_NOT_FOUND {
+            return Ok(None);
+        }
+        if query_rc != ERROR_SUCCESS {
+            return Err(PlatformError::MutationFailed {
+                op_summary: format!("RegQueryValueExW({subkey}\\{value_name})"),
+                reason: format!("LSTATUS {query_rc}, type {reg_type}"),
+            });
+        }
+        match (reg_type, byte_len) {
+            (REG_DWORD, 4) => Ok(Some(u32::from_le_bytes(buf) != 0)),
+            (REG_BINARY, 1..=4) => Ok(Some(buf[..byte_len as usize].iter().any(|&b| b != 0))),
+            _ => Err(PlatformError::MutationFailed {
+                op_summary: format!("RegQueryValueExW({subkey}\\{value_name})"),
+                reason: format!("unsupported registry flag type {reg_type} (len {byte_len})"),
+            }),
+        }
     }
 
     /// Writes or restores (`None` => deletes) a `REG_DWORD` value.

@@ -245,7 +245,7 @@ pub mod win32 {
         }
 
         let mut shell_items: Vec<*mut IShellItem> = Vec::with_capacity(eligible.len());
-        let mut queued_bytes: u64 = 0;
+        let mut queued_targets: Vec<(&std::path::Path, u64)> = Vec::with_capacity(eligible.len());
 
         for candidate in eligible {
             let wide_path: Vec<u16> = candidate
@@ -273,7 +273,7 @@ pub mod win32 {
                 ((*(*file_op).lp_vtbl).delete_item)(file_op, shell_item, ptr::null_mut())
             };
             if del_hr >= 0 {
-                queued_bytes = queued_bytes.saturating_add(candidate.size_bytes);
+                queued_targets.push((candidate.path.as_path(), candidate.size_bytes));
                 shell_items.push(shell_item);
             } else {
                 unsafe {
@@ -306,7 +306,13 @@ pub mod win32 {
                 reason: format!("IFileOperation::PerformOperations failed: {perform_hr:#010x}"),
             });
         }
-        Ok(queued_bytes)
+
+        // Only count files that were actually moved out of their source path (handles partial skips).
+        let freed_bytes = queued_targets
+            .into_iter()
+            .filter(|(path, _)| !path.exists())
+            .fold(0_u64, |acc, (_, size)| acc.saturating_add(size));
+        Ok(freed_bytes)
     }
 }
 
