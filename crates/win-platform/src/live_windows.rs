@@ -65,18 +65,18 @@ mod imp {
         win32::{
             GUID_DISK_IDLE_SETTING, GUID_DISK_SUBGROUP, GUID_PCIE_LSPM_SETTING,
             GUID_PCIEXPRESS_SUBGROUP, get_active_power_scheme_guid, read_power_ac_index,
-            read_reg_dword, reg_key_exists, run_netsh_tcp_hidden, set_active_power_scheme_guid,
-            write_or_restore_reg_dword, write_power_ac_index, write_power_ac_index_with_commit,
+            read_reg_bool_flag, read_reg_dword, reg_key_exists, run_netsh_tcp_hidden,
+            set_active_power_scheme_guid, write_or_restore_reg_dword, write_power_ac_index,
+            write_power_ac_index_with_commit,
         },
         write_journal_file_atomic,
     };
     use crate::probe::{
         scan_temp_roots,
         win32::{
-            enumerate_running_processes, probe_fixed_disks,
-            probe_live_hardware_snapshot_with_temp_roots, query_battery_state,
-            query_memory_status_mb, query_tcp_autotuning_level_windows,
-            windows_temp_roots_for_client,
+            enumerate_running_processes, probe_live_hardware_snapshot_with_temp_roots,
+            probe_system_drive_space, query_battery_state, query_memory_status_mb,
+            query_tcp_autotuning_level_windows, windows_temp_roots_for_client,
         },
     };
     use crate::restore_point::win32::create_system_restore_point;
@@ -244,10 +244,7 @@ mod imp {
             let active_pcie_lspm_ac = active_power_scheme_guid.as_deref().and_then(|guid| {
                 read_power_ac_index(guid, &GUID_PCIEXPRESS_SUBGROUP, &GUID_PCIE_LSPM_SETTING).ok()
             });
-            let disks = probe_fixed_disks();
-            let (drive, free_b, total_b) = disks
-                .first()
-                .map_or(('C', 0, 0), |d| (d.drive_letter, d.free_bytes, d.total_bytes));
+            let (drive, free_b, total_b) = probe_system_drive_space();
             let sampled_unix_ms = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
@@ -361,12 +358,12 @@ mod imp {
                 }]),
                 ActionOp::DisableUsbSelectiveSuspendOnAudioHub { hub_instance_id } => {
                     let subkey = Self::verified_usb_device_params_subkey(hub_instance_id)?;
-                    let prev_dword =
-                        read_reg_dword(RegHive::Hklm, &subkey, "SelectiveSuspendEnabled")?
-                            .unwrap_or(1);
+                    let prev_enabled =
+                        read_reg_bool_flag(RegHive::Hklm, &subkey, "SelectiveSuspendEnabled")?
+                            .unwrap_or(true);
                     Ok(vec![UndoEntry::UsbHubSelectiveSuspend {
                         hub_instance_id: hub_instance_id.clone(),
-                        previous_enabled: prev_dword != 0,
+                        previous_enabled: prev_enabled,
                     }])
                 }
                 ActionOp::RepairSsdTrim { drive_letter } => {

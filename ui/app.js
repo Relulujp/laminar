@@ -1037,6 +1037,7 @@
   /* ==================== UI STATE & DOM RENDERING ==================== */
   const uiState = {
     busy: false,
+    telemetryInFlight: false,
     liveEnabled: true,
     cpuHistory: [13.2, 14.0, 12.8, 14.6, 13.5, 13.9],
     uncheckedSelectionIds: new Set(),
@@ -1239,7 +1240,7 @@
     });
   }
 
-  function renderComparisonView(comparison, fallbackHw) {
+  function renderComparisonView(comparison, fallbackHw, cleanupSummary, plannedOpsCount) {
     const beforeCards = el("compare-before-cards");
     const afterCards = el("compare-after-cards");
     const tbody = el("compare-rows-tbody");
@@ -1250,6 +1251,13 @@
     let cmp = comparison;
     if (!cmp && fallbackHw) {
       const base = simBaseline(fallbackHw);
+      if (cleanupSummary) {
+        base.reclaimable_temp_bytes = Number(cleanupSummary.reclaimable_bytes || 0);
+        base.reclaimable_temp_count = Number(cleanupSummary.safe_file_count || 0);
+      }
+      if (typeof plannedOpsCount === "number") {
+        base.actionable_issue_count = plannedOpsCount;
+      }
       const projected = Object.assign({}, base, {
         active_power_scheme_guid: NATURAL_BALANCED_GUID,
         active_pcie_lspm_ac: fallbackHw.on_battery ? null : 0,
@@ -1562,7 +1570,7 @@
       });
     }
 
-    renderComparisonView(scan.latest_comparison, scan.hardware);
+    renderComparisonView(scan.latest_comparison, scan.hardware, cs, allOps.length);
     renderSafetyAndJournals(scan);
     updateActionButtonsState();
   }
@@ -1704,10 +1712,12 @@
     });
 
     el("btn-rescan").addEventListener("click", function () {
+      if (uiState.busy) return;
       refreshAll();
     });
 
     el("select-temp-age").addEventListener("change", function () {
+      if (uiState.busy) return;
       refreshAll();
     });
 
@@ -1778,8 +1788,14 @@
     });
 
     setInterval(function () {
-      if (!uiState.liveEnabled || document.hidden) return;
-      apiPollTelemetry().then(renderTelemetry).catch(function () {});
+      if (!uiState.liveEnabled || uiState.busy || uiState.telemetryInFlight || document.hidden) return;
+      uiState.telemetryInFlight = true;
+      apiPollTelemetry()
+        .then(renderTelemetry)
+        .catch(function () {})
+        .finally(function () {
+          uiState.telemetryInFlight = false;
+        });
     }, 2000);
   }
 

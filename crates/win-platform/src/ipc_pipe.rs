@@ -353,6 +353,7 @@ pub mod win32 {
         ) -> Bool;
         fn FlushFileBuffers(h_file: Handle) -> Bool;
         fn WaitForSingleObject(h_handle: Handle, dw_milliseconds: u32) -> u32;
+        fn GetExitCodeProcess(h_process: Handle, lp_exit_code: *mut u32) -> Bool;
         fn CloseHandle(h_object: Handle) -> Bool;
         fn LocalFree(h_mem: *mut c_void) -> *mut c_void;
         fn GetLastError() -> u32;
@@ -844,6 +845,7 @@ pub mod win32 {
             .map_err(|err| PlatformError::IpcFailure(format!("failed sending request: {err}")))?;
 
         let mut events = Vec::new();
+        let mut saw_terminal = false;
         loop {
             match read_length_prefixed_frame::<_, WorkerEvent>(&mut pipe) {
                 Ok(ev) => {
@@ -856,6 +858,7 @@ pub mod win32 {
                     );
                     events.push(ev);
                     if is_terminal {
+                        saw_terminal = true;
                         break;
                     }
                 }
@@ -872,10 +875,18 @@ pub mod win32 {
             }
         }
 
-        // SAFETY: Waits for short-lived worker process termination and closes process handle.
+        let mut exit_code: u32 = 0;
+        // SAFETY: Waits for short-lived worker process termination, reads exit status, and closes handle.
         unsafe {
             let _ = WaitForSingleObject(worker_proc, WAIT_TIMEOUT_MS);
+            let _ = GetExitCodeProcess(worker_proc, &raw mut exit_code);
             let _ = CloseHandle(worker_proc);
+        }
+
+        if !saw_terminal {
+            return Err(PlatformError::IpcFailure(format!(
+                "elevated worker exited (code {exit_code}) before completing transaction"
+            )));
         }
 
         Ok(events)
