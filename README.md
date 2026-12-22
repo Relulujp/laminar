@@ -7,6 +7,8 @@ Windows 10 / 11（64-bit）向けの PC 最適化・定期メンテナンスア�
 1. [Releases](https://github.com/Relulujp/laminar/releases/latest) から `Laminar-v1.0.0-windows-x64.zip` をダウンロードして展開します。
 2. `Laminar` フォルダ内の `start.exe` を起動し、画面から実行します。変更は「元の設定に戻す」で復元できます。
 
+> コード署名が未設定のため、初回起動時に Windows SmartScreen の警告が表示される場合があります。配布バイナリは Windows Defender スキャンで問題ないことを確認済みで、全ソースコードも公開しています。警告が出た場合は「詳細情報」から「実行」を選択してください（ソースからのビルドも可能です）。
+
 ## できること
 
 - 電源プランを「バランス」と「ゲームモード」に整え、発熱を抑えつつ CPU 本来のブーストを活かす
