@@ -39,7 +39,7 @@ pub struct OpOutcome {
 /// Unified error type across live Win32/COM execution and simulated test backends.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum PlatformError {
-    #[error("UAC elevation prompt was cancelled by the user")]
+    #[error("管理者許可（UAC）がキャンセルされたため、設定変更を中止した")]
     UacCancelled,
 
     #[error("system restore point creation failed: {0}")]

@@ -882,64 +882,50 @@ impl<B: PlatformBackend> OptimizerCoordinator<B> {
                 .cloned()
                 .partition(ActionOp::requires_elevation);
 
-            let mut user_tx_for_emergency_rb: Option<String> = None;
-            if !user_ops.is_empty() {
-                let user_tx = format!("{tx_id}{USER_SPLIT_TX_SUFFIX}");
-                let user_plan = ExecutionPlan {
-                    protocol_version: PROTOCOL_VERSION,
-                    tx_id: user_tx.clone(),
-                    operations: user_ops,
-                };
-                execute_request(
-                    &mut *backend_guard,
-                    WorkerRequest::ApplyPlan(user_plan),
-                    &mut combined_events,
-                )
-                .map_err(|err| err.to_string())?;
-                user_tx_for_emergency_rb = Some(user_tx);
-            }
-
+            // Run elevated system operations first so UAC cancellation or admin failure
+            // never mutates HKCU settings or recycles temp files prematurely.
             if !admin_ops.is_empty() {
                 let admin_plan = ExecutionPlan {
                     protocol_version: PROTOCOL_VERSION,
                     tx_id: tx_id.clone(),
                     operations: admin_ops,
                 };
-                let elevated_request = WorkerRequest::ApplyPlan(admin_plan);
-                let elevated_outcome =
-                    self.dispatch_elevated_or_sim(&mut backend_guard, &tx_id, elevated_request);
+                let admin_events = self.dispatch_elevated_or_sim(
+                    &mut backend_guard,
+                    &tx_id,
+                    WorkerRequest::ApplyPlan(admin_plan),
+                )?;
+                Self::verify_worker_events(&admin_events, false)?;
+                combined_events.extend(admin_events);
+            }
 
-                match elevated_outcome {
-                    Ok(admin_events) => {
-                        if let Err(err_msg) = Self::verify_worker_events(&admin_events, false) {
-                            if let Some(ref usr_tx) = user_tx_for_emergency_rb {
-                                let mut rb_sink = Vec::new();
-                                let _ = execute_request(
-                                    &mut *backend_guard,
-                                    WorkerRequest::RollbackTransaction {
-                                        tx_id: usr_tx.clone(),
-                                    },
-                                    &mut rb_sink,
-                                );
-                            }
-                            return Err(err_msg);
-                        }
-                        combined_events.extend(admin_events);
-                    }
-                    Err(dispatch_err) => {
-                        if let Some(ref usr_tx) = user_tx_for_emergency_rb {
-                            let mut rb_sink = Vec::new();
-                            let _ = execute_request(
-                                &mut *backend_guard,
-                                WorkerRequest::RollbackTransaction {
-                                    tx_id: usr_tx.clone(),
-                                },
-                                &mut rb_sink,
-                            );
-                        }
-                        return Err(dispatch_err);
-                    }
+            if !user_ops.is_empty() {
+                let user_tx = format!("{tx_id}{USER_SPLIT_TX_SUFFIX}");
+                let user_plan = ExecutionPlan {
+                    protocol_version: PROTOCOL_VERSION,
+                    tx_id: user_tx,
+                    operations: user_ops,
+                };
+                let mut user_events = Vec::new();
+                if let Err(err) = execute_request(
+                    &mut *backend_guard,
+                    WorkerRequest::ApplyPlan(user_plan),
+                    &mut user_events,
+                )
+                .map_err(|e| e.to_string())
+                .and_then(|()| Self::verify_worker_events(&user_events, false))
+                {
+                    let rb_session = format!("rb-{tx_id}");
+                    let _ = self.dispatch_elevated_or_sim(
+                        &mut backend_guard,
+                        &rb_session,
+                        WorkerRequest::RollbackTransaction {
+                            tx_id: tx_id.clone(),
+                        },
+                    );
+                    return Err(err);
                 }
+                combined_events.extend(user_events);
             }
         } else {
             execute_request(
