@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Relulu.jp Laminar v1.0 — 1-command Windows release builder, zero-scatter ZIP packager & Defender verifier.
@@ -131,27 +131,27 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'src-tauri clippy failed' }
     }
 
-    Write-Host '[2/5] Building standalone single-binary launcher & CLI (start.exe)...'
-    cargo build --release --target x86_64-pc-windows-msvc -p optimizer-cli
-    if ($LASTEXITCODE -ne 0) { throw 'standalone start.exe build failed' }
-
     $DistDir = Join-Path $RepoRoot 'dist'
     New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
-    $LiteExe = Join-Path $DistDir 'start.exe'
-    Copy-Item 'target/x86_64-pc-windows-msvc/release/start.exe' $LiteExe -Force
-    Invoke-DefenderFileScan -FilePath $LiteExe
-
-    $LiteZip = Join-Path $DistDir 'Laminar-v1.0.0-windows-x64-lite.zip'
-    New-ZeroScatterReleaseZip -StartExeSource $LiteExe -ZipDestination $LiteZip -EditionLabel 'Lightweight Console & CLI Edition' -IncludeCliUsage
-    Invoke-DefenderFileScan -FilePath $LiteZip
-    $LiteHash = (Get-FileHash $LiteZip -Algorithm SHA256).Hash.ToLower()
-    Write-Host "Zero-scatter Lite ZIP ready: $LiteZip (SHA-256: $LiteHash)"
 
     if ($CliOnly) {
+        Write-Host '[2/2] Building standalone single-binary launcher & CLI (start.exe)...'
+        cargo build --release --target x86_64-pc-windows-msvc -p optimizer-cli
+        if ($LASTEXITCODE -ne 0) { throw 'standalone start.exe build failed' }
+
+        $LiteExe = Join-Path $DistDir 'start.exe'
+        Copy-Item 'target/x86_64-pc-windows-msvc/release/start.exe' $LiteExe -Force
+        Invoke-DefenderFileScan -FilePath $LiteExe
+
+        $LiteZip = Join-Path $DistDir 'Laminar-v1.0.0-windows-x64-lite.zip'
+        New-ZeroScatterReleaseZip -StartExeSource $LiteExe -ZipDestination $LiteZip -EditionLabel 'Lightweight Console & CLI Edition' -IncludeCliUsage
+        Invoke-DefenderFileScan -FilePath $LiteZip
+        $LiteHash = (Get-FileHash $LiteZip -Algorithm SHA256).Hash.ToLower()
+        Write-Host "Zero-scatter Lite ZIP ready: $LiteZip (SHA-256: $LiteHash)"
         return
     }
 
-    Write-Host '[3/5] Building elevated-worker.exe sidecar and pinning SHA-256...'
+    Write-Host '[2/4] Building elevated-worker.exe sidecar and pinning SHA-256...'
     cargo build --release --target x86_64-pc-windows-msvc -p elevated-worker
     if ($LASTEXITCODE -ne 0) { throw 'elevated-worker.exe build failed' }
 
@@ -166,11 +166,11 @@ try {
     Write-Host "Pinned CREATOR_OPT_WORKER_SHA256 = $WorkerHash"
 
     if (Get-Command cargo-tauri -ErrorAction SilentlyContinue) {
-        Write-Host '[4/5] Building Tauri v2 desktop bundle and portable start.exe...'
-        cargo tauri build --target x86_64-pc-windows-msvc
+        Write-Host '[3/4] Building portable Windows Tauri v2 desktop start.exe...'
+        cargo tauri build --no-bundle --target x86_64-pc-windows-msvc
         if ($LASTEXITCODE -ne 0) { throw 'cargo tauri build failed' }
     } else {
-        Write-Host '[4/5] cargo-tauri not installed; building portable Tauri desktop start.exe...'
+        Write-Host '[3/4] cargo-tauri not installed; building portable Windows Tauri desktop start.exe...'
         cargo build --release --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
         if ($LASTEXITCODE -ne 0) { throw 'src-tauri start.exe build failed' }
     }
@@ -185,7 +185,7 @@ try {
         Write-Host "Zero-scatter Desktop GUI ZIP ready: $PortableGuiZip (SHA-256: $GuiZipHash)"
     }
 
-    Write-Host '[5/5] Build, zero-scatter ZIP verification, and Windows Defender checks completed.'
+    Write-Host '[4/4] Windows-only portable ZIP build and Defender checks completed.'
 } finally {
     Pop-Location
 }

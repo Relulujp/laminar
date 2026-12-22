@@ -64,12 +64,12 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Compute post-signature sidecar SHA-256 and build Tauri v2 WebView2 Desktop GUI (start.exe + NSIS/MSI)
+      - name: Compute post-signature sidecar SHA-256 and build Windows portable Tauri v2 WebView2 Desktop GUI (start.exe)
         run: |
           $hash = (Get-FileHash src-tauri/binaries/elevated-worker-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "Pinned elevated-worker SHA-256: $hash"
           $env:CREATOR_OPT_WORKER_SHA256 = $hash
-          npx --yes @tauri-apps/cli@^2.0.0 build --target x86_64-pc-windows-msvc
+          npx --yes @tauri-apps/cli@^2.0.0 build --no-bundle --target x86_64-pc-windows-msvc
 
       - name: Sign Tauri Desktop GUI start.exe when Azure Trusted Signing is configured
         if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
@@ -85,7 +85,7 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Package WebView2 Desktop GUI zero-scatter portable ZIP and installers
+      - name: Package Windows-only WebView2 Desktop GUI zero-scatter portable ZIP
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
@@ -99,8 +99,7 @@ jobs:
             $readme = @(
               "Laminar v1.0.0 ($Label) - Relulu.jp",
               "",
-              "このフォルダ内の start.exe をダブルクリックするだけで WebView2 デスクトップ画面が起動します。",
-              "インストール不要・内部フォルダ散乱なしの単一フォルダ構成です。"
+              "このフォルダ内の start.exe をダブルクリックして起動します。"
             )
             [System.IO.File]::WriteAllLines((Join-Path $pkg "README.txt"), $readme, [System.Text.UTF8Encoding]::new($false))
             [System.IO.Compression.ZipFile]::CreateFromDirectory($tmp, $OutZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
@@ -128,16 +127,7 @@ jobs:
           if ($null -eq $guiExe) {
             throw "Tauri WebView2 GUI start.exe not found after tauri build"
           }
-          Build-CleanZip $guiExe "release-assets/Laminar-v1.0.0-windows-x64.zip" "WebView2 Desktop GUI Edition"
-
-          Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle" -Recurse -Include *.exe,*.msi -ErrorAction SilentlyContinue |
-            ForEach-Object { Copy-Item $_.FullName (Join-Path "release-assets" $_.Name) -Force }
-
-          $sums = Get-ChildItem "release-assets" -File | Sort-Object Name | ForEach-Object {
-            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-            "$h  $($_.Name)"
-          }
-          [System.IO.File]::WriteAllLines((Resolve-Path "release-assets").Path + "\SHA256SUMS.txt", $sums, [System.Text.UTF8Encoding]::new($false))
+          Build-CleanZip $guiExe "release-assets/Laminar-v1.0.0-windows-x64.zip" "Windows Portable Edition"
 
           $mp = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
           if (Test-Path $mp) {
@@ -149,22 +139,23 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Laminar-windows-x64
-          path: release-assets/*
+          path: release-assets/Laminar-v1.0.0-windows-x64.zip
 
-      - name: Remove legacy CLI-only lite ZIP if present on Release
+      - name: Remove legacy extra assets if present on Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = if ("${{ github.ref }}".StartsWith("refs/tags/v")) { "${{ github.ref_name }}" } else { "v1.0.0" }
-          gh release delete-asset $tag Laminar-v1.0.0-windows-x64-lite.zip --yes 2>$null
+          foreach ($old in @('Laminar-v1.0.0-windows-x64-lite.zip','Laminar_1.0.0_x64-setup.exe','Laminar_1.0.0_x64_en-US.msi','SHA256SUMS.txt')) {
+            gh release delete-asset $tag $old --yes 2>$null
+          }
           $global:LASTEXITCODE = 0
 
-      - name: Publish WebView2 Desktop GUI assets to GitHub Release
+      - name: Publish Windows portable ZIP to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
           name: Laminar v1.0.0
-          files: release-assets/*
-          generate_release_notes: true
+          files: release-assets/Laminar-v1.0.0-windows-x64.zip
