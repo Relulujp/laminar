@@ -52,14 +52,18 @@ mod imp {
     use crate::mutations::{
         REG_SUBKEY_BACKGROUND_APPS, REG_SUBKEY_CONTENT_DELIVERY, REG_SUBKEY_EXPLORER_ADVANCED,
         REG_SUBKEY_FILESYSTEM, REG_SUBKEY_GAME_CONFIG_STORE, REG_SUBKEY_GAMEBAR,
-        REG_SUBKEY_GAMEDVR, REG_SUBKEY_GRAPHICS_DRIVERS, REG_SUBKEY_MMCSS_PROFILE,
-        REG_SUBKEY_PERSONALIZE, REG_SUBKEY_SEARCH, REG_VAL_ALLOW_AUTO_GAMEMODE,
-        REG_VAL_APP_CAPTURE_ENABLED, REG_VAL_AUTO_GAMEMODE_ENABLED, REG_VAL_BG_APP_GLOBAL_TOGGLE,
-        REG_VAL_BING_SEARCH_ENABLED, REG_VAL_DISABLE_DELETE_NOTIFY, REG_VAL_ENABLE_TRANSPARENCY,
-        REG_VAL_GAMEDVR_ENABLED, REG_VAL_GLOBAL_USER_DISABLED, REG_VAL_HISTORICAL_CAPTURE_ENABLED,
-        REG_VAL_HWSCH_MODE, REG_VAL_NETWORK_THROTTLING_INDEX,
+        REG_SUBKEY_GAMEDVR, REG_SUBKEY_GRAPHICS_DRIVERS, REG_SUBKEY_MEMORY_MANAGEMENT,
+        REG_SUBKEY_MMCSS_PROFILE, REG_SUBKEY_PERSONALIZE, REG_SUBKEY_POWER_THROTTLING,
+        REG_SUBKEY_SEARCH, REG_VAL_ALLOW_AUTO_GAMEMODE, REG_VAL_APP_CAPTURE_ENABLED,
+        REG_VAL_AUTO_GAMEMODE_ENABLED, REG_VAL_BG_APP_GLOBAL_TOGGLE, REG_VAL_BING_SEARCH_ENABLED,
+        REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN, REG_VAL_DISABLE_DELETE_NOTIFY,
+        REG_VAL_DISABLE_PAGING_EXECUTIVE, REG_VAL_ENABLE_TRANSPARENCY,
+        REG_VAL_GAMEDVR_DXGI_HONOR_FSE, REG_VAL_GAMEDVR_ENABLED,
+        REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE, REG_VAL_GLOBAL_USER_DISABLED,
+        REG_VAL_HISTORICAL_CAPTURE_ENABLED, REG_VAL_HWSCH_MODE, REG_VAL_LARGE_SYSTEM_CACHE,
+        REG_VAL_NETWORK_THROTTLING_INDEX, REG_VAL_POWER_THROTTLING_OFF,
         REG_VAL_SHOW_SYNC_PROVIDER_NOTIFICATIONS, REG_VAL_SOFT_LANDING_ENABLED,
-        REG_VAL_SYSTEM_PANE_SUGGESTIONS, REG_VAL_TIPS_SUBSCRIBED_338389,
+        REG_VAL_SYSTEM_PANE_SUGGESTIONS, REG_VAL_TDR_LEVEL, REG_VAL_TIPS_SUBSCRIBED_338389,
         find_latest_active_journal_in_dirs, list_journals_in_dirs,
         mark_journal_rolled_back_in_dirs, read_journal_from_dirs,
         win32::{
@@ -424,6 +428,76 @@ mod imp {
                         previous_level: current,
                     }])
                 }
+                ActionOp::RepairMemoryManagementDefaults => {
+                    let mut out = Vec::new();
+                    for val_name in [
+                        REG_VAL_DISABLE_PAGING_EXECUTIVE,
+                        REG_VAL_LARGE_SYSTEM_CACHE,
+                        REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN,
+                    ] {
+                        let prev =
+                            read_reg_dword(RegHive::Hklm, REG_SUBKEY_MEMORY_MANAGEMENT, val_name)?;
+                        if prev.is_some_and(|v| v != 0) {
+                            out.push(UndoEntry::RegistryDword {
+                                hive: RegHive::Hklm,
+                                subkey: REG_SUBKEY_MEMORY_MANAGEMENT.to_string(),
+                                value_name: val_name.to_string(),
+                                previous: prev,
+                            });
+                        }
+                    }
+                    Ok(out)
+                }
+                ActionOp::RepairPowerThrottlingOverride => Ok(vec![UndoEntry::RegistryDword {
+                    hive: RegHive::Hklm,
+                    subkey: REG_SUBKEY_POWER_THROTTLING.to_string(),
+                    value_name: REG_VAL_POWER_THROTTLING_OFF.to_string(),
+                    previous: read_reg_dword(
+                        RegHive::Hklm,
+                        REG_SUBKEY_POWER_THROTTLING,
+                        REG_VAL_POWER_THROTTLING_OFF,
+                    )?,
+                }]),
+                ActionOp::RepairGpuTdrDisabled => Ok(vec![UndoEntry::RegistryDword {
+                    hive: RegHive::Hklm,
+                    subkey: REG_SUBKEY_GRAPHICS_DRIVERS.to_string(),
+                    value_name: REG_VAL_TDR_LEVEL.to_string(),
+                    previous: read_reg_dword(
+                        RegHive::Hklm,
+                        REG_SUBKEY_GRAPHICS_DRIVERS,
+                        REG_VAL_TDR_LEVEL,
+                    )?,
+                }]),
+                ActionOp::RepairFullscreenOptimizations => {
+                    let mut out = Vec::new();
+                    let fse_mode = read_reg_dword(
+                        RegHive::Hkcu,
+                        REG_SUBKEY_GAME_CONFIG_STORE,
+                        REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+                    )?;
+                    if fse_mode == Some(2) {
+                        out.push(UndoEntry::RegistryDword {
+                            hive: RegHive::Hkcu,
+                            subkey: REG_SUBKEY_GAME_CONFIG_STORE.to_string(),
+                            value_name: REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE.to_string(),
+                            previous: fse_mode,
+                        });
+                    }
+                    let honor_fse = read_reg_dword(
+                        RegHive::Hkcu,
+                        REG_SUBKEY_GAME_CONFIG_STORE,
+                        REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+                    )?;
+                    if honor_fse == Some(1) {
+                        out.push(UndoEntry::RegistryDword {
+                            hive: RegHive::Hkcu,
+                            subkey: REG_SUBKEY_GAME_CONFIG_STORE.to_string(),
+                            value_name: REG_VAL_GAMEDVR_DXGI_HONOR_FSE.to_string(),
+                            previous: honor_fse,
+                        });
+                    }
+                    Ok(out)
+                }
                 ActionOp::CleanExpiredSafeTemp { .. } => Ok(Vec::new()),
             }
         }
@@ -712,6 +786,88 @@ mod imp {
                     run_netsh_tcp_hidden(&["int", "tcp", "set", "global", "autotuninglevel=normal"])?;
                     Ok(OpOutcome {
                         summary: "Restored TCP Receive Window Auto-Tuning level to normal"
+                            .to_string(),
+                        freed_bytes: 0,
+                    })
+                }
+                ActionOp::RepairMemoryManagementDefaults => {
+                    for val_name in [
+                        REG_VAL_DISABLE_PAGING_EXECUTIVE,
+                        REG_VAL_LARGE_SYSTEM_CACHE,
+                        REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN,
+                    ] {
+                        let prev =
+                            read_reg_dword(RegHive::Hklm, REG_SUBKEY_MEMORY_MANAGEMENT, val_name)?;
+                        if prev.is_some_and(|v| v != 0) {
+                            write_or_restore_reg_dword(
+                                RegHive::Hklm,
+                                REG_SUBKEY_MEMORY_MANAGEMENT,
+                                val_name,
+                                Some(0),
+                            )?;
+                        }
+                    }
+                    Ok(OpOutcome {
+                        summary: "Restored impaired Memory Management registry flags to Windows default 0"
+                            .to_string(),
+                        freed_bytes: 0,
+                    })
+                }
+                ActionOp::RepairPowerThrottlingOverride => {
+                    write_or_restore_reg_dword(
+                        RegHive::Hklm,
+                        REG_SUBKEY_POWER_THROTTLING,
+                        REG_VAL_POWER_THROTTLING_OFF,
+                        None,
+                    )?;
+                    Ok(OpOutcome {
+                        summary: "Removed PowerThrottlingOff override to restore Windows scheduler throttling"
+                            .to_string(),
+                        freed_bytes: 0,
+                    })
+                }
+                ActionOp::RepairGpuTdrDisabled => {
+                    write_or_restore_reg_dword(
+                        RegHive::Hklm,
+                        REG_SUBKEY_GRAPHICS_DRIVERS,
+                        REG_VAL_TDR_LEVEL,
+                        None,
+                    )?;
+                    Ok(OpOutcome {
+                        summary: "Removed TdrLevel=0 override to restore GPU Timeout Detection and Recovery"
+                            .to_string(),
+                        freed_bytes: 0,
+                    })
+                }
+                ActionOp::RepairFullscreenOptimizations => {
+                    if read_reg_dword(
+                        RegHive::Hkcu,
+                        REG_SUBKEY_GAME_CONFIG_STORE,
+                        REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+                    )? == Some(2)
+                    {
+                        write_or_restore_reg_dword(
+                            RegHive::Hkcu,
+                            REG_SUBKEY_GAME_CONFIG_STORE,
+                            REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+                            Some(0),
+                        )?;
+                    }
+                    if read_reg_dword(
+                        RegHive::Hkcu,
+                        REG_SUBKEY_GAME_CONFIG_STORE,
+                        REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+                    )? == Some(1)
+                    {
+                        write_or_restore_reg_dword(
+                            RegHive::Hkcu,
+                            REG_SUBKEY_GAME_CONFIG_STORE,
+                            REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+                            Some(0),
+                        )?;
+                    }
+                    Ok(OpOutcome {
+                        summary: "Restored global Fullscreen Optimizations in GameConfigStore"
                             .to_string(),
                         freed_bytes: 0,
                     })

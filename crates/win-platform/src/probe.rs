@@ -412,14 +412,18 @@ pub mod win32 {
     use crate::mutations::{
         REG_SUBKEY_BACKGROUND_APPS, REG_SUBKEY_CONTENT_DELIVERY, REG_SUBKEY_EXPLORER_ADVANCED,
         REG_SUBKEY_FILESYSTEM, REG_SUBKEY_GAME_CONFIG_STORE, REG_SUBKEY_GAMEBAR,
-        REG_SUBKEY_GAMEDVR, REG_SUBKEY_GRAPHICS_DRIVERS, REG_SUBKEY_MMCSS_PROFILE,
-        REG_SUBKEY_PERSONALIZE, REG_SUBKEY_SEARCH, REG_VAL_ALLOW_AUTO_GAMEMODE,
-        REG_VAL_APP_CAPTURE_ENABLED, REG_VAL_AUTO_GAMEMODE_ENABLED, REG_VAL_BG_APP_GLOBAL_TOGGLE,
-        REG_VAL_BING_SEARCH_ENABLED, REG_VAL_DISABLE_DELETE_NOTIFY,
-        REG_VAL_ENABLE_TRANSPARENCY, REG_VAL_GAMEDVR_ENABLED, REG_VAL_GLOBAL_USER_DISABLED,
-        REG_VAL_HISTORICAL_CAPTURE_ENABLED, REG_VAL_HWSCH_MODE, REG_VAL_NETWORK_THROTTLING_INDEX,
+        REG_SUBKEY_GAMEDVR, REG_SUBKEY_GRAPHICS_DRIVERS, REG_SUBKEY_MEMORY_MANAGEMENT,
+        REG_SUBKEY_MMCSS_PROFILE, REG_SUBKEY_PERSONALIZE, REG_SUBKEY_POWER_THROTTLING,
+        REG_SUBKEY_SEARCH, REG_VAL_ALLOW_AUTO_GAMEMODE, REG_VAL_APP_CAPTURE_ENABLED,
+        REG_VAL_AUTO_GAMEMODE_ENABLED, REG_VAL_BG_APP_GLOBAL_TOGGLE, REG_VAL_BING_SEARCH_ENABLED,
+        REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN, REG_VAL_DISABLE_DELETE_NOTIFY,
+        REG_VAL_DISABLE_PAGING_EXECUTIVE, REG_VAL_ENABLE_TRANSPARENCY,
+        REG_VAL_GAMEDVR_DXGI_HONOR_FSE, REG_VAL_GAMEDVR_ENABLED,
+        REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE, REG_VAL_GLOBAL_USER_DISABLED,
+        REG_VAL_HISTORICAL_CAPTURE_ENABLED, REG_VAL_HWSCH_MODE, REG_VAL_LARGE_SYSTEM_CACHE,
+        REG_VAL_NETWORK_THROTTLING_INDEX, REG_VAL_POWER_THROTTLING_OFF,
         REG_VAL_SHOW_SYNC_PROVIDER_NOTIFICATIONS, REG_VAL_SOFT_LANDING_ENABLED,
-        REG_VAL_SYSTEM_PANE_SUGGESTIONS, REG_VAL_TIPS_SUBSCRIBED_338389,
+        REG_VAL_SYSTEM_PANE_SUGGESTIONS, REG_VAL_TDR_LEVEL, REG_VAL_TIPS_SUBSCRIBED_338389,
         win32::{
             GUID_DISK_IDLE_SETTING, GUID_DISK_SUBGROUP, GUID_PCIE_LSPM_SETTING,
             GUID_PCIEXPRESS_SUBGROUP, enum_reg_subkeys, get_active_power_scheme_guid,
@@ -1364,6 +1368,68 @@ pub mod win32 {
         .ok()
         .flatten();
 
+        let memory_disable_paging_executive_enabled = read_reg_dword(
+            RegHive::Hklm,
+            REG_SUBKEY_MEMORY_MANAGEMENT,
+            REG_VAL_DISABLE_PAGING_EXECUTIVE,
+        )
+        .ok()
+        .flatten()
+        .unwrap_or(0)
+            != 0;
+        let memory_large_system_cache_enabled = read_reg_dword(
+            RegHive::Hklm,
+            REG_SUBKEY_MEMORY_MANAGEMENT,
+            REG_VAL_LARGE_SYSTEM_CACHE,
+        )
+        .ok()
+        .flatten()
+        .unwrap_or(0)
+            != 0;
+        let memory_clear_pagefile_at_shutdown_enabled = read_reg_dword(
+            RegHive::Hklm,
+            REG_SUBKEY_MEMORY_MANAGEMENT,
+            REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN,
+        )
+        .ok()
+        .flatten()
+        .unwrap_or(0)
+            != 0;
+
+        let power_throttling_off_enabled = read_reg_dword(
+            RegHive::Hklm,
+            REG_SUBKEY_POWER_THROTTLING,
+            REG_VAL_POWER_THROTTLING_OFF,
+        )
+        .ok()
+        .flatten()
+        .unwrap_or(0)
+            != 0;
+
+        let gpu_tdr_level = read_reg_dword(
+            RegHive::Hklm,
+            REG_SUBKEY_GRAPHICS_DRIVERS,
+            REG_VAL_TDR_LEVEL,
+        )
+        .ok()
+        .flatten();
+
+        let fse_behavior_mode = read_reg_dword(
+            RegHive::Hkcu,
+            REG_SUBKEY_GAME_CONFIG_STORE,
+            REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+        )
+        .ok()
+        .flatten();
+        let dxgi_honor_fse = read_reg_dword(
+            RegHive::Hkcu,
+            REG_SUBKEY_GAME_CONFIG_STORE,
+            REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+        )
+        .ok()
+        .flatten();
+        let fso_globally_disabled = fse_behavior_mode == Some(2) || dxgi_honor_fse == Some(1);
+
         let active_power_scheme_guid = get_active_power_scheme_guid().ok();
         let active_pcie_lspm_ac = active_power_scheme_guid.as_deref().and_then(|guid| {
             read_power_ac_index(guid, &GUID_PCIEXPRESS_SUBGROUP, &GUID_PCIE_LSPM_SETTING).ok()
@@ -1410,6 +1476,12 @@ pub mod win32 {
             game_mode_enabled,
             tcp_autotuning_level,
             mmcss_network_throttling_index,
+            memory_disable_paging_executive_enabled,
+            memory_large_system_cache_enabled,
+            memory_clear_pagefile_at_shutdown_enabled,
+            power_throttling_off_enabled,
+            gpu_tdr_level,
+            fso_globally_disabled,
             active_power_scheme_guid,
             active_pcie_lspm_ac,
             active_hdd_spindown_ac_seconds,

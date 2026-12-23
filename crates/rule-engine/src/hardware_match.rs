@@ -160,6 +160,26 @@ pub struct HardwareSnapshot {
     /// `None` indicates the unmodified Windows default (`10` packets/ms).
     #[serde(default)]
     pub mmcss_network_throttling_index: Option<u32>,
+    /// `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\DisablePagingExecutive != 0`.
+    #[serde(default)]
+    pub memory_disable_paging_executive_enabled: bool,
+    /// `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\LargeSystemCache != 0`.
+    #[serde(default)]
+    pub memory_large_system_cache_enabled: bool,
+    /// `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\ClearPageFileAtShutdown != 0`.
+    #[serde(default)]
+    pub memory_clear_pagefile_at_shutdown_enabled: bool,
+    /// `HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling\PowerThrottlingOff != 0`.
+    #[serde(default)]
+    pub power_throttling_off_enabled: bool,
+    /// Probed `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\TdrLevel`.
+    /// `None` indicates unmodified Windows default (`3` = `TdrLevelRecover`). `Some(0)` disables GPU recovery.
+    #[serde(default)]
+    pub gpu_tdr_level: Option<u32>,
+    /// `HKCU\System\GameConfigStore` global Fullscreen Optimizations disable (`GameDVR_FSEBehaviorMode == 2`
+    /// or `GameDVR_DXGIHonorFSEWindowsCompatible == 1`).
+    #[serde(default)]
+    pub fso_globally_disabled: bool,
     /// Currently active Windows power scheme GUID when probed.
     #[serde(default)]
     pub active_power_scheme_guid: Option<String>,
@@ -512,6 +532,30 @@ pub const fn is_mmcss_throttling_impaired(current: Option<u32>) -> bool {
     }
 }
 
+/// Returns `true` when any counterproductive `Memory Management` registry override is active.
+#[must_use]
+pub const fn is_memory_management_impaired(snapshot: &HardwareSnapshot) -> bool {
+    snapshot.memory_disable_paging_executive_enabled
+        || snapshot.memory_large_system_cache_enabled
+        || snapshot.memory_clear_pagefile_at_shutdown_enabled
+}
+
+/// Returns `true` when GPU Timeout Detection and Recovery (`TdrLevel`) is explicitly disabled (`0`).
+#[must_use]
+pub const fn is_gpu_tdr_disabled(tdr_level: Option<u32>) -> bool {
+    matches!(tdr_level, Some(0))
+}
+
+/// Counts active counterproductive registry overrides across the 4 repair domains
+/// (`memory`, `powerthrottle`, `tdr`, `fso`).
+#[must_use]
+pub const fn count_counterproductive_registry_issues(snapshot: &HardwareSnapshot) -> usize {
+    (is_memory_management_impaired(snapshot) as usize)
+        + (snapshot.power_throttling_off_enabled as usize)
+        + (is_gpu_tdr_disabled(snapshot.gpu_tdr_level) as usize)
+        + (snapshot.fso_globally_disabled as usize)
+}
+
 /// Selects the topology- and battery-appropriate natural [`SafePowerProfile`] for `snapshot`.
 #[must_use]
 pub const fn recommended_power_profile(snapshot: &HardwareSnapshot) -> SafePowerProfile {
@@ -613,6 +657,22 @@ pub fn propose_hardware_ops_with_temp_age(
 
     if is_tcp_autotuning_impaired(&snapshot.tcp_autotuning_level) {
         proposals.push(ActionOp::RepairTcpAutoTuningToNormal);
+    }
+
+    if is_memory_management_impaired(snapshot) {
+        proposals.push(ActionOp::RepairMemoryManagementDefaults);
+    }
+
+    if snapshot.power_throttling_off_enabled {
+        proposals.push(ActionOp::RepairPowerThrottlingOverride);
+    }
+
+    if is_gpu_tdr_disabled(snapshot.gpu_tdr_level) {
+        proposals.push(ActionOp::RepairGpuTdrDisabled);
+    }
+
+    if snapshot.fso_globally_disabled {
+        proposals.push(ActionOp::RepairFullscreenOptimizations);
     }
 
     proposals

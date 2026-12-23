@@ -106,6 +106,12 @@
         game_mode_enabled: false,
         tcp_autotuning_level: "normal",
         mmcss_network_throttling_index: null,
+        memory_disable_paging_executive_enabled: true,
+        memory_large_system_cache_enabled: false,
+        memory_clear_pagefile_at_shutdown_enabled: true,
+        power_throttling_off_enabled: true,
+        gpu_tdr_level: 0,
+        fso_globally_disabled: true,
         active_power_scheme_guid: HIGH_PERF_GUID,
         active_pcie_lspm_ac: 1,
         active_hdd_spindown_ac_seconds: null,
@@ -224,6 +230,12 @@
         game_mode_enabled: true,
         tcp_autotuning_level: "normal",
         mmcss_network_throttling_index: null,
+        memory_disable_paging_executive_enabled: true,
+        memory_large_system_cache_enabled: false,
+        memory_clear_pagefile_at_shutdown_enabled: true,
+        power_throttling_off_enabled: true,
+        gpu_tdr_level: 0,
+        fso_globally_disabled: true,
         active_power_scheme_guid: HIGH_PERF_GUID,
         active_pcie_lspm_ac: 1,
         active_hdd_spindown_ac_seconds: null,
@@ -442,6 +454,22 @@
       ops.push("RepairTcpAutoTuningToNormal");
     }
 
+    if (hw.memory_disable_paging_executive_enabled || hw.memory_large_system_cache_enabled || hw.memory_clear_pagefile_at_shutdown_enabled) {
+      ops.push("RepairMemoryManagementDefaults");
+    }
+
+    if (hw.power_throttling_off_enabled) {
+      ops.push("RepairPowerThrottlingOverride");
+    }
+
+    if (hw.gpu_tdr_level === 0) {
+      ops.push("RepairGpuTdrDisabled");
+    }
+
+    if (hw.fso_globally_disabled) {
+      ops.push("RepairFullscreenOptimizations");
+    }
+
     if (hw.has_custom_icc_profile) {
       skipped.push("モニターのカラープロファイル(ICC)・フォント描画設定は色味保護のため一切変更しない。");
     }
@@ -522,6 +550,11 @@
       pending_usb_selective_suspend_count: (hw.usb_audio_hub_ids || []).length,
       tcp_autotuning_level: hw.tcp_autotuning_level,
       mmcss_network_throttling_index: hw.mmcss_network_throttling_index,
+      counterproductive_registry_issue_count:
+        ((hw.memory_disable_paging_executive_enabled || hw.memory_large_system_cache_enabled || hw.memory_clear_pagefile_at_shutdown_enabled) ? 1 : 0) +
+        (hw.power_throttling_off_enabled ? 1 : 0) +
+        (hw.gpu_tdr_level === 0 ? 1 : 0) +
+        (hw.fso_globally_disabled ? 1 : 0),
       reclaimable_temp_bytes: cleanup.reclaimable_bytes,
       reclaimable_temp_count: cleanup.safe_file_count,
       actionable_issue_count: ev.operations.length
@@ -626,6 +659,16 @@
         changed: before.tcp_autotuning_level !== after.tcp_autotuning_level || before.mmcss_network_throttling_index !== after.mmcss_network_throttling_index
       },
       {
+        key: "reg_repairs",
+        label: "逆効果レジストリ設定の修復",
+        before_value: Number(before.counterproductive_registry_issue_count || 0) > 0 ? "逆効果設定 " + before.counterproductive_registry_issue_count + " 件あり" : "健全 (0 件)",
+        after_value: Number(after.counterproductive_registry_issue_count || 0) > 0 ? "未修復 " + after.counterproductive_registry_issue_count + " 件" : "Windows標準へ修復済 (0 件)",
+        delta_summary: Number(before.counterproductive_registry_issue_count || 0) > Number(after.counterproductive_registry_issue_count || 0)
+          ? "-" + (Number(before.counterproductive_registry_issue_count || 0) - Number(after.counterproductive_registry_issue_count || 0)) + " 件の逆効果レジストリ設定を標準へ修復"
+          : "Windows標準の健全値を維持",
+        changed: Number(before.counterproductive_registry_issue_count || 0) !== Number(after.counterproductive_registry_issue_count || 0)
+      },
+      {
         key: "temp",
         label: "古い一時ファイル・クラッシュ記録",
         before_value: formatBytes(before.reclaimable_temp_bytes) + " (" + before.reclaimable_temp_count + " 件)",
@@ -665,6 +708,10 @@
         case "EnsureWindowsGameModeEnabled": return "gamemode";
         case "EnableHagsForHighVramGpu": return "hags";
         case "RepairTcpAutoTuningToNormal": return "tcp";
+        case "RepairMemoryManagementDefaults": return "memory";
+        case "RepairPowerThrottlingOverride": return "powerthrottle";
+        case "RepairGpuTdrDisabled": return "tdr";
+        case "RepairFullscreenOptimizations": return "fso";
         default: return op.toLowerCase();
       }
     }
@@ -702,7 +749,8 @@
       k === "transparency" ||
       k === "tips" ||
       k === "websearch" ||
-      k === "gamemode"
+      k === "gamemode" ||
+      k === "fso"
     );
   }
 
@@ -800,6 +848,30 @@
           title: "制限されていた通信速度の自動調整（TCP自動チューニング）を標準へ戻す",
           benefit: "Windows本来の通信ウィンドウ自動調整（normal）へ戻し、配信や大容量ダウンロードの速度低下を直す。",
           tech: "System32\\netsh.exe int tcp set global autotuninglevel=normal"
+        };
+      case "memory":
+        return {
+          title: "メモリ圧迫や終了遅延を招く逆効果なメモリ管理設定を標準へ戻す",
+          benefit: "DisablePagingExecutive・LargeSystemCache・ClearPageFileAtShutdown の逆効果な強制値を0へ戻し、RAM圧迫やシャットダウン遅延を防ぐ。",
+          tech: "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management (DisablePagingExecutive / LargeSystemCache / ClearPageFileAtShutdown = 0)"
+        };
+      case "powerthrottle":
+        return {
+          title: "CPUコア振り分けを妨げる電力スロットリング強制無効化を解除する",
+          benefit: "PowerThrottlingOff の強制無効を解除し、Intel P/Eコアの自動振り分けと省電力オフロードを正常に戻す。",
+          tech: "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling (delete PowerThrottlingOff)"
+        };
+      case "tdr":
+        return {
+          title: "無効化されていたGPUハング自動復旧（TDR）を標準へ戻す",
+          benefit: "TdrLevel = 0 を解除し、GPUドライバが一時停止した際にPC全体が復旧不能なフリーズへ陥るのを防ぐ。",
+          tech: "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers (delete TdrLevel)"
+        };
+      case "fso":
+        return {
+          title: "一括無効化されていたフルスクリーン最適化（FSO）を標準へ戻す",
+          benefit: "旧世代のフルスクリーン最適化一括無効を解除し、Windows 11の低遅延表示やAlt+Tab切り替えを正常化する。",
+          tech: "HKCU\\System\\GameConfigStore (GameDVR_FSEBehaviorMode = 0, GameDVR_DXGIHonorFSEWindowsCompatible = 0)"
         };
       default:
         return { title: k, benefit: "", tech: "" };
@@ -975,6 +1047,14 @@
         if (k === "hdd") hw.active_hdd_spindown_ac_seconds = 1800;
         if (k === "mmcss") hw.mmcss_network_throttling_index = 30;
         if (k === "tcp") hw.tcp_autotuning_level = "normal";
+        if (k === "memory") {
+          hw.memory_disable_paging_executive_enabled = false;
+          hw.memory_large_system_cache_enabled = false;
+          hw.memory_clear_pagefile_at_shutdown_enabled = false;
+        }
+        if (k === "powerthrottle") hw.power_throttling_off_enabled = false;
+        if (k === "tdr") hw.gpu_tdr_level = null;
+        if (k === "fso") hw.fso_globally_disabled = false;
       }
     });
 
@@ -1270,6 +1350,7 @@
         impaired_ssd_trim_count: 0,
         pending_usb_selective_suspend_count: 0,
         tcp_autotuning_level: "normal",
+        counterproductive_registry_issue_count: 0,
         reclaimable_temp_bytes: 0,
         reclaimable_temp_count: 0,
         actionable_issue_count: 0
@@ -1384,7 +1465,11 @@
           DisableStartMenuWebSearch: "スタートメニュー検索時のBing Web通信をオフにする",
           EnsureWindowsGameModeEnabled: "Windows ゲームモードを有効化して前景アプリへの自動最適化を活かす",
           EnableHagsForHighVramGpu: "大容量GPU向けの描画スケジューリング（HAGS）を有効にする",
-          RepairTcpAutoTuningToNormal: "制限されていた通信速度の自動調整（TCP自動チューニング）を標準へ戻す"
+          RepairTcpAutoTuningToNormal: "制限されていた通信速度の自動調整（TCP自動チューニング）を標準へ戻す",
+          RepairMemoryManagementDefaults: "メモリ圧迫や終了遅延を招く逆効果なメモリ管理設定を標準へ戻す",
+          RepairPowerThrottlingOverride: "CPUコア振り分けを妨げる電力スロットリング強制無効化を解除する",
+          RepairGpuTdrDisabled: "無効化されていたGPUハング自動復旧（TDR）を標準へ戻す",
+          RepairFullscreenOptimizations: "一括無効化されていたフルスクリーン最適化（FSO）を標準へ戻す"
         };
         const prettyOps = (j.applied_operations || []).map(function (item) {
           return legacyOpMap[item] || item;

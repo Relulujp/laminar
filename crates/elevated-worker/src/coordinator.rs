@@ -16,7 +16,7 @@ use rule_engine::creator_fence::{
 use rule_engine::hardware_match::{
     DEFAULT_SAFE_TEMP_MIN_AGE_HOURS, DiskKind, EvaluatedPlan, HardwareSnapshot, PcBuildSummary,
     PlanFilter, ReadinessReport, build_filtered_execution_plan, build_safe_execution_plan,
-    evaluate_readiness, synthesize_build_summary,
+    count_counterproductive_registry_issues, evaluate_readiness, synthesize_build_summary,
 };
 use serde::{Deserialize, Serialize};
 use win_platform::PlatformBackend;
@@ -215,6 +215,7 @@ pub fn snapshot_baseline(hardware: &HardwareSnapshot) -> SystemBaselineSnapshot 
         pending_usb_selective_suspend_count: hardware.usb_audio_hub_ids.len(),
         tcp_autotuning_level: hardware.tcp_autotuning_level.clone(),
         mmcss_network_throttling_index: hardware.mmcss_network_throttling_index,
+        counterproductive_registry_issue_count: count_counterproductive_registry_issues(hardware),
         reclaimable_temp_bytes: hardware.reclaimable_temp_bytes,
         reclaimable_temp_count: hardware.reclaimable_temp_count,
         available_ram_mb: hardware.available_ram_mb,
@@ -234,7 +235,7 @@ pub fn build_before_after_comparison(
     before: SystemBaselineSnapshot,
     after: SystemBaselineSnapshot,
 ) -> BeforeAfterComparison {
-    let mut rows = Vec::with_capacity(9);
+    let mut rows = Vec::with_capacity(10);
 
     // 1. Natural Balanced Power Scheme & PCIe LSPM
     let p_before = format_power_guid_ja(
@@ -426,6 +427,34 @@ pub fn build_before_after_comparison(
             "Windows標準の健全値を維持".to_string()
         },
         changed: net_changed,
+    });
+
+    // 7b. Counterproductive Registry Overrides (Memory Management / PowerThrottling / TDR / FSO)
+    let reg_before = before.counterproductive_registry_issue_count;
+    let reg_after = after.counterproductive_registry_issue_count;
+    let reg_changed = reg_before != reg_after;
+    rows.push(ComparisonMetricRow {
+        key: "reg_repairs".to_string(),
+        label: "逆効果レジストリ設定の修復".to_string(),
+        before_value: if reg_before > 0 {
+            format!("逆効果設定 {reg_before} 件あり")
+        } else {
+            "健全 (0 件)".to_string()
+        },
+        after_value: if reg_after > 0 {
+            format!("未修復 {reg_after} 件")
+        } else {
+            "Windows標準へ修復済 (0 件)".to_string()
+        },
+        delta_summary: if reg_before > reg_after {
+            format!(
+                "-{} 件の逆効果レジストリ設定を標準へ修復",
+                reg_before - reg_after
+            )
+        } else {
+            "Windows標準の健全値を維持".to_string()
+        },
+        changed: reg_changed,
     });
 
     // 8. Reclaimable Temp Storage

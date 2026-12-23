@@ -23,6 +23,8 @@ pub const REG_VAL_HISTORICAL_CAPTURE_ENABLED: &str = "HistoricalCaptureEnabled";
 /// `HKCU` `GameConfigStore` subkey controlling `GameDVR` ring buffer capture while preserving Game Bar.
 pub const REG_SUBKEY_GAME_CONFIG_STORE: &str = r"System\GameConfigStore";
 pub const REG_VAL_GAMEDVR_ENABLED: &str = "GameDVR_Enabled";
+pub const REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE: &str = "GameDVR_FSEBehaviorMode";
+pub const REG_VAL_GAMEDVR_DXGI_HONOR_FSE: &str = "GameDVR_DXGIHonorFSEWindowsCompatible";
 
 /// `HKCU` subkey controlling UWP/Store app continuous background execution.
 pub const REG_SUBKEY_BACKGROUND_APPS: &str =
@@ -56,9 +58,22 @@ pub const REG_SUBKEY_GAMEBAR: &str = r"SOFTWARE\Microsoft\GameBar";
 pub const REG_VAL_ALLOW_AUTO_GAMEMODE: &str = "AllowAutoGameMode";
 pub const REG_VAL_AUTO_GAMEMODE_ENABLED: &str = "AutoGameModeEnabled";
 
-/// `HKLM` subkey controlling WDDM Hardware-Accelerated GPU Scheduling (`HwSchMode`).
+/// `HKLM` subkey controlling WDDM Hardware-Accelerated GPU Scheduling (`HwSchMode`) and GPU TDR (`TdrLevel`).
 pub const REG_SUBKEY_GRAPHICS_DRIVERS: &str = r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers";
 pub const REG_VAL_HWSCH_MODE: &str = "HwSchMode";
+pub const REG_VAL_TDR_LEVEL: &str = "TdrLevel";
+
+/// `HKLM` subkey controlling Windows kernel memory management flags.
+pub const REG_SUBKEY_MEMORY_MANAGEMENT: &str =
+    r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management";
+pub const REG_VAL_DISABLE_PAGING_EXECUTIVE: &str = "DisablePagingExecutive";
+pub const REG_VAL_LARGE_SYSTEM_CACHE: &str = "LargeSystemCache";
+pub const REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN: &str = "ClearPageFileAtShutdown";
+
+/// `HKLM` subkey controlling Windows Power Throttling (`PowerThrottlingOff`).
+pub const REG_SUBKEY_POWER_THROTTLING: &str =
+    r"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling";
+pub const REG_VAL_POWER_THROTTLING_OFF: &str = "PowerThrottlingOff";
 
 /// `HKLM` subkey controlling Multimedia Class Scheduler Service (`MMCSS`) network throttling.
 pub const REG_SUBKEY_MMCSS_PROFILE: &str =
