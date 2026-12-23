@@ -15,8 +15,11 @@ use ipc_contract::{
 use rule_engine::hardware_match::{BuildArchetype, PlanFilter, build_safe_execution_plan};
 use win_platform::mutations::{
     REG_SUBKEY_GAME_CONFIG_STORE, REG_SUBKEY_GAMEDVR, REG_SUBKEY_GRAPHICS_DRIVERS,
-    REG_VAL_APP_CAPTURE_ENABLED, REG_VAL_GAMEDVR_ENABLED, REG_VAL_HISTORICAL_CAPTURE_ENABLED,
-    REG_VAL_HWSCH_MODE, read_journal_file,
+    REG_SUBKEY_MEMORY_MANAGEMENT, REG_SUBKEY_POWER_THROTTLING, REG_VAL_APP_CAPTURE_ENABLED,
+    REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN, REG_VAL_DISABLE_PAGING_EXECUTIVE,
+    REG_VAL_GAMEDVR_DXGI_HONOR_FSE, REG_VAL_GAMEDVR_ENABLED, REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+    REG_VAL_HISTORICAL_CAPTURE_ENABLED, REG_VAL_HWSCH_MODE, REG_VAL_LARGE_SYSTEM_CACHE,
+    REG_VAL_POWER_THROTTLING_OFF, REG_VAL_TDR_LEVEL, read_journal_file,
 };
 use win_platform::simulated::{
     POWER_SCHEME_BALANCED_GUID, POWER_SCHEME_HIGH_PERF_GUID, POWER_SCHEME_SAVER_GUID,
@@ -617,4 +620,394 @@ fn integration_11_admin_failure_before_user_ops_leaves_temp_files_and_hkcu_untou
     assert!(after.hardware.background_uwp_apps_enabled);
     assert!(after.hardware.desktop_transparency_enabled);
     assert!(!after.hardware.game_mode_enabled);
+}
+
+#[test]
+fn integration_12_counterproductive_registry_repairs_commit_idempotently_and_rollback_across_hklm_and_hkcu() {
+    let journal_dir = std::env::temp_dir().join(format!(
+        "creator_pc_opt_coord_it12_reg_repairs_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&journal_dir);
+
+    let mut sim = SimulatedWindowsBackend::default_creator_workstation();
+    sim.journal_dir = Some(journal_dir.clone());
+
+    // Inject impaired values across all 4 counterproductive registry domains while leaving
+    // `LargeSystemCache` at healthy default `0` so we verify untouched keys stay untouched.
+    sim.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_MEMORY_MANAGEMENT.to_string(),
+            REG_VAL_DISABLE_PAGING_EXECUTIVE.to_string(),
+        ),
+        1,
+    );
+    sim.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_MEMORY_MANAGEMENT.to_string(),
+            REG_VAL_LARGE_SYSTEM_CACHE.to_string(),
+        ),
+        0,
+    );
+    sim.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_MEMORY_MANAGEMENT.to_string(),
+            REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN.to_string(),
+        ),
+        1,
+    );
+    sim.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_POWER_THROTTLING.to_string(),
+            REG_VAL_POWER_THROTTLING_OFF.to_string(),
+        ),
+        1,
+    );
+    sim.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_GRAPHICS_DRIVERS.to_string(),
+            REG_VAL_TDR_LEVEL.to_string(),
+        ),
+        0,
+    );
+    sim.registry_dwords.insert(
+        (
+            RegHive::Hkcu,
+            REG_SUBKEY_GAME_CONFIG_STORE.to_string(),
+            REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE.to_string(),
+        ),
+        2,
+    );
+    sim.registry_dwords.insert(
+        (
+            RegHive::Hkcu,
+            REG_SUBKEY_GAME_CONFIG_STORE.to_string(),
+            REG_VAL_GAMEDVR_DXGI_HONOR_FSE.to_string(),
+        ),
+        1,
+    );
+    sim.hardware.memory_disable_paging_executive_enabled = true;
+    sim.hardware.memory_large_system_cache_enabled = false;
+    sim.hardware.memory_clear_pagefile_at_shutdown_enabled = true;
+    sim.hardware.power_throttling_off_enabled = true;
+    sim.hardware.gpu_tdr_level = Some(0);
+    sim.hardware.fso_globally_disabled = true;
+
+    let coord = OptimizerCoordinator::new(sim, ElevationStrategy::SimulatedSplitIpc);
+
+    // 1. Zero-UAC repair of `fso` alone must succeed without elevation and rollback cleanly.
+    let fso_only = PlanFilter {
+        preset: OptimizationPreset::QuickHygieneNoUac,
+        only_keys: vec!["fso".to_string()],
+        ..PlanFilter::default()
+    };
+    let fso_exec = coord
+        .execute_filtered(&fso_only)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(!fso_exec.used_elevation);
+    assert_eq!(fso_exec.comparison.before.counterproductive_registry_issue_count, 4);
+    assert_eq!(fso_exec.comparison.after.counterproductive_registry_issue_count, 3);
+    assert!(!coord.scan_system().unwrap_or_else(|e| panic!("{e}")).hardware.fso_globally_disabled);
+
+    let fso_rb = coord.rollback(None).unwrap_or_else(|e| panic!("{e}"));
+    assert!(!fso_rb.used_elevation);
+    assert_eq!(fso_rb.restored_count, 2);
+    assert!(coord.scan_system().unwrap_or_else(|e| panic!("{e}")).hardware.fso_globally_disabled);
+
+    // 2. Full repair across all 4 domains (`memory`, `powerthrottle`, `tdr`, `fso`) over split IPC.
+    let reg_filter = PlanFilter {
+        only_keys: vec![
+            "memory".to_string(),
+            "powerthrottle".to_string(),
+            "tdr".to_string(),
+            "fso".to_string(),
+        ],
+        ..PlanFilter::default()
+    };
+    let exec = coord
+        .execute_filtered(&reg_filter)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(exec.used_elevation);
+    assert_eq!(exec.comparison.before.counterproductive_registry_issue_count, 4);
+    assert_eq!(exec.comparison.after.counterproductive_registry_issue_count, 0);
+    assert!(exec.comparison.rows.iter().any(|r| r.key == "reg_repairs" && r.changed));
+
+    // Only impaired keys are captured in the journal: 2 memory + 1 powerthrottle + 1 tdr + 2 fso = 6.
+    let active_j = coord
+        .get_latest_journal()
+        .unwrap_or_else(|e| panic!("{e}"))
+        .unwrap_or_else(|| panic!("expected active repair journal"));
+    assert_eq!(active_j.entries.len(), 6);
+    assert!(
+        !active_j.entries.iter().any(|e| matches!(
+            e,
+            UndoEntry::RegistryDword { value_name, .. } if value_name == REG_VAL_LARGE_SYSTEM_CACHE
+        )),
+        "already-default LargeSystemCache=0 must not be mutated or journaled"
+    );
+
+    // 3. Re-evaluating the same filter must be idempotent (0 remaining items).
+    let recheck = coord
+        .preview_filtered_plan(&reg_filter)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(recheck.execution_plan, None);
+
+    // 4. Rolling back must restore all 6 entries across both HKLM and HKCU.
+    let rb = coord.rollback(None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(rb.restored_count, 6);
+
+    let after_rb = coord.scan_system().unwrap_or_else(|e| panic!("{e}"));
+    assert!(after_rb.hardware.memory_disable_paging_executive_enabled);
+    assert!(!after_rb.hardware.memory_large_system_cache_enabled);
+    assert!(after_rb.hardware.memory_clear_pagefile_at_shutdown_enabled);
+    assert!(after_rb.hardware.power_throttling_off_enabled);
+    assert_eq!(after_rb.hardware.gpu_tdr_level, Some(0));
+    assert!(after_rb.hardware.fso_globally_disabled);
+
+    let _ = std::fs::remove_dir_all(&journal_dir);
+}
+
+#[test]
+fn integration_13_reinstall_recovers_preexisting_legacy_and_split_journals_from_disk_and_rolls_back() {
+    let journal_dir = std::env::temp_dir().join(format!(
+        "creator_pc_opt_coord_it13_reinstall_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&journal_dir);
+    std::fs::create_dir_all(&journal_dir).unwrap_or_else(|e| panic!("{e}"));
+
+    // Part A: Pre-existing v1.0.0 journal written BEFORE this feature existed
+    // (lacks `counterproductive_registry_issue_count` in `SystemBaselineSnapshot`).
+    let legacy_tx = "tx-v100-preinstall-1";
+    let legacy_json = r#"{
+        "tx_id": "tx-v100-preinstall-1",
+        "created_unix_sec": 1796875000,
+        "restore_point_seq": 1001,
+        "entries": [
+            {
+                "RegistryDword": {
+                    "hive": "Hklm",
+                    "subkey": "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+                    "value_name": "HwSchMode",
+                    "previous": 1
+                }
+            }
+        ],
+        "rolled_back_unix_sec": null,
+        "scope": "system_only",
+        "applied_operations": ["大容量GPU向けの描画スケジューリング（HAGS）を有効にする"],
+        "comparison": {
+            "tx_id": "tx-v100-preinstall-1",
+            "freed_bytes": 0,
+            "resolved_issue_count": 1,
+            "before": {
+                "captured_unix_sec": 1796874999,
+                "active_power_scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+                "active_pcie_lspm_ac": 0,
+                "active_hdd_spindown_ac_seconds": 0,
+                "game_dvr_enabled": false,
+                "background_uwp_apps_enabled": false,
+                "desktop_transparency_enabled": false,
+                "windows_tips_enabled": false,
+                "start_menu_web_search_enabled": false,
+                "game_mode_enabled": true,
+                "hags_enabled": false,
+                "impaired_ssd_trim_count": 0,
+                "pending_usb_selective_suspend_count": 0,
+                "tcp_autotuning_level": "normal",
+                "mmcss_network_throttling_index": null,
+                "reclaimable_temp_bytes": 0,
+                "reclaimable_temp_count": 0,
+                "available_ram_mb": 44000,
+                "total_ram_mb": 65536,
+                "primary_disk_free_bytes": 800000000000,
+                "actionable_issue_count": 1
+            },
+            "after": {
+                "captured_unix_sec": 1796875001,
+                "active_power_scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+                "active_pcie_lspm_ac": 0,
+                "active_hdd_spindown_ac_seconds": 0,
+                "game_dvr_enabled": false,
+                "background_uwp_apps_enabled": false,
+                "desktop_transparency_enabled": false,
+                "windows_tips_enabled": false,
+                "start_menu_web_search_enabled": false,
+                "game_mode_enabled": true,
+                "hags_enabled": true,
+                "impaired_ssd_trim_count": 0,
+                "pending_usb_selective_suspend_count": 0,
+                "tcp_autotuning_level": "normal",
+                "mmcss_network_throttling_index": null,
+                "reclaimable_temp_bytes": 0,
+                "reclaimable_temp_count": 0,
+                "available_ram_mb": 44000,
+                "total_ram_mb": 65536,
+                "primary_disk_free_bytes": 800000000000,
+                "actionable_issue_count": 0
+            },
+            "rows": []
+        }
+    }"#;
+    std::fs::write(journal_dir.join(format!("{legacy_tx}.json")), legacy_json)
+        .unwrap_or_else(|e| panic!("{e}"));
+
+    // Fresh "reinstalled" coordinator sees the pre-existing legacy journal and rolls it back.
+    let mut legacy_sim = SimulatedWindowsBackend::default_creator_workstation();
+    legacy_sim.journal_dir = Some(journal_dir.clone());
+    legacy_sim.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_GRAPHICS_DRIVERS.to_string(),
+            REG_VAL_HWSCH_MODE.to_string(),
+        ),
+        2,
+    );
+    legacy_sim.hardware.gpu.hags_already_enabled = true;
+
+    let reinstalled_legacy =
+        OptimizerCoordinator::new(legacy_sim, ElevationStrategy::SimulatedSplitIpc);
+    let scan_legacy = reinstalled_legacy
+        .scan_system()
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        scan_legacy.latest_journal.as_ref().map(|j| j.tx_id.as_str()),
+        Some(legacy_tx)
+    );
+    assert!(scan_legacy.latest_comparison.is_some());
+
+    let rb_legacy = reinstalled_legacy
+        .rollback(None)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(rb_legacy.tx_id, legacy_tx);
+    assert_eq!(rb_legacy.restored_count, 1);
+    assert!(
+        !reinstalled_legacy
+            .scan_system()
+            .unwrap_or_else(|e| panic!("{e}"))
+            .hardware
+            .gpu
+            .hags_already_enabled
+    );
+
+    // Part B: Apply all 4 new registry repairs in Install #1, drop the coordinator completely
+    // (simulating uninstall), then construct a brand-new coordinator (Install #2) reading only
+    // the surviving journal directory and persisted OS state, and verify full rollback.
+    let mut sim_install1 = SimulatedWindowsBackend::default_creator_workstation();
+    sim_install1.journal_dir = Some(journal_dir.clone());
+    sim_install1.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_MEMORY_MANAGEMENT.to_string(),
+            REG_VAL_DISABLE_PAGING_EXECUTIVE.to_string(),
+        ),
+        1,
+    );
+    sim_install1.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_POWER_THROTTLING.to_string(),
+            REG_VAL_POWER_THROTTLING_OFF.to_string(),
+        ),
+        1,
+    );
+    sim_install1.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_GRAPHICS_DRIVERS.to_string(),
+            REG_VAL_TDR_LEVEL.to_string(),
+        ),
+        0,
+    );
+    sim_install1.registry_dwords.insert(
+        (
+            RegHive::Hkcu,
+            REG_SUBKEY_GAME_CONFIG_STORE.to_string(),
+            REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE.to_string(),
+        ),
+        2,
+    );
+    sim_install1.hardware.memory_disable_paging_executive_enabled = true;
+    sim_install1.hardware.power_throttling_off_enabled = true;
+    sim_install1.hardware.gpu_tdr_level = Some(0);
+    sim_install1.hardware.fso_globally_disabled = true;
+
+    let reg_filter = PlanFilter {
+        only_keys: vec![
+            "memory".to_string(),
+            "powerthrottle".to_string(),
+            "tdr".to_string(),
+            "fso".to_string(),
+        ],
+        ..PlanFilter::default()
+    };
+
+    let install1_tx = {
+        let coord1 = OptimizerCoordinator::new(sim_install1, ElevationStrategy::SimulatedSplitIpc);
+        let exec = coord1
+            .execute_filtered(&reg_filter)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(exec.comparison.after.counterproductive_registry_issue_count, 0);
+        exec.tx_id
+    };
+    // `coord1` is now dropped (simulating app uninstall). Construct a fresh backend representing
+    // the already-repaired OS registry + surviving journal directory on disk, with zero in-memory journals.
+    let mut sim_install2 = SimulatedWindowsBackend::default_creator_workstation();
+    sim_install2.journal_dir = Some(journal_dir.clone());
+    sim_install2.registry_dwords.insert(
+        (
+            RegHive::Hklm,
+            REG_SUBKEY_MEMORY_MANAGEMENT.to_string(),
+            REG_VAL_DISABLE_PAGING_EXECUTIVE.to_string(),
+        ),
+        0,
+    );
+    sim_install2.registry_dwords.insert(
+        (
+            RegHive::Hkcu,
+            REG_SUBKEY_GAME_CONFIG_STORE.to_string(),
+            REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE.to_string(),
+        ),
+        0,
+    );
+    sim_install2.hardware.memory_disable_paging_executive_enabled = false;
+    sim_install2.hardware.power_throttling_off_enabled = false;
+    sim_install2.hardware.gpu_tdr_level = None;
+    sim_install2.hardware.fso_globally_disabled = false;
+
+    let coord2 = OptimizerCoordinator::new(sim_install2, ElevationStrategy::SimulatedSplitIpc);
+    let scan_after_reinstall = coord2.scan_system().unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        scan_after_reinstall
+            .latest_journal
+            .as_ref()
+            .map(|j| j.tx_id.as_str()),
+        Some(install1_tx.as_str())
+    );
+    assert_eq!(
+        scan_after_reinstall
+            .latest_journal
+            .as_ref()
+            .map(|j| j.entries.len()),
+        Some(4)
+    );
+    assert!(scan_after_reinstall.latest_comparison.is_some());
+
+    let rb_reinstalled = coord2.rollback(None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(rb_reinstalled.tx_id, install1_tx);
+    assert_eq!(rb_reinstalled.restored_count, 4);
+
+    let after_rb = coord2.scan_system().unwrap_or_else(|e| panic!("{e}"));
+    assert!(after_rb.hardware.memory_disable_paging_executive_enabled);
+    assert!(after_rb.hardware.power_throttling_off_enabled);
+    assert_eq!(after_rb.hardware.gpu_tdr_level, Some(0));
+    assert!(after_rb.hardware.fso_globally_disabled);
+    assert_eq!(after_rb.latest_journal, None);
+
+    let _ = std::fs::remove_dir_all(&journal_dir);
 }

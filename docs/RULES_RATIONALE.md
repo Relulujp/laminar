@@ -29,6 +29,10 @@
 - `usb`: 検出した音響・ペンタブ機器（3 セグメント PnP）のみ `SelectiveSuspendEnabled = 0`
 - `trim` / `hdd`: `DisableDeleteNotify` を修復し、AC デスクトップのデータ用 HDD 待機を 30 分へ延長
 - `mmcss` / `tcp`: 標準値は維持し、外部ツールで壊された値（`0xFFFFFFFF`・`disabled` 等）のみ修復
+- `memory`: `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management` の `DisablePagingExecutive`・`LargeSystemCache`・`ClearPageFileAtShutdown` が非ゼロのときのみ既定値 `0` へ修復
+- `powerthrottle`: `HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling\PowerThrottlingOff` が非ゼロのときのみ削除し、P/E コア振り分けと省電力オフロードを回復
+- `tdr`: `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\TdrLevel = 0`（GPU ハング復旧無効）を検知したときのみ削除し、標準復旧（`TdrLevelRecover`）へ戻す
+- `fso`: `HKCU\System\GameConfigStore` の `GameDVR_FSEBehaviorMode = 2` または `GameDVR_DXGIHonorFSEWindowsCompatible = 1` を検知したときのみ `0` へ戻す（UAC 不要）
 - `temp`: `%TEMP%`・`CrashDumps`・`WER`・UWP `TempState` のみ対象。制作拡張子・自動保存パス・使用中ファイル・指定時間未満（既定 72h / 下限 24h）を除外し、COM `IFileOperation` でごみ箱へ移動
 
 ## 4. セキュリティ非干渉

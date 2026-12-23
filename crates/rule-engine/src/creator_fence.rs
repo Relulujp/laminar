@@ -6,9 +6,9 @@ use ipc_contract::{ActionOp, CleanupDisposition, SafePowerProfile};
 use serde::{Deserialize, Serialize};
 
 use crate::hardware_match::{
-    CpuTopology, DiskKind, HardwareSnapshot, is_hdd_spindown_already_optimal,
-    is_mmcss_throttling_impaired, is_power_profile_already_optimal, is_tcp_autotuning_impaired,
-    is_tcp_autotuning_unknown,
+    CpuTopology, DiskKind, HardwareSnapshot, is_gpu_tdr_disabled, is_hdd_spindown_already_optimal,
+    is_memory_management_impaired, is_mmcss_throttling_impaired, is_power_profile_already_optimal,
+    is_tcp_autotuning_impaired, is_tcp_autotuning_unknown,
 };
 
 /// Minimum GPU VRAM (12 GiB = 12,288 MiB) required before enabling HAGS safely
@@ -608,6 +608,45 @@ pub fn allow_operation(op: &ActionOp, snapshot: &HardwareSnapshot) -> Result<(),
                     "TCP Receive Window Auto-Tuning level '{}' is not an impaired state requiring repair",
                     snapshot.tcp_autotuning_level.trim()
                 ));
+            }
+            Ok(())
+        }
+
+        ActionOp::RepairMemoryManagementDefaults => {
+            if !is_memory_management_impaired(snapshot) {
+                return Err(
+                    "Memory Management registry flags are already at Windows defaults".to_string(),
+                );
+            }
+            Ok(())
+        }
+
+        ActionOp::RepairPowerThrottlingOverride => {
+            if !snapshot.power_throttling_off_enabled {
+                return Err(
+                    "PowerThrottlingOff override is not active; Windows scheduler throttling is healthy"
+                        .to_string(),
+                );
+            }
+            Ok(())
+        }
+
+        ActionOp::RepairGpuTdrDisabled => {
+            if !is_gpu_tdr_disabled(snapshot.gpu_tdr_level) {
+                return Err(
+                    "GPU Timeout Detection and Recovery (TDR) is not disabled (TdrLevel != 0)"
+                        .to_string(),
+                );
+            }
+            Ok(())
+        }
+
+        ActionOp::RepairFullscreenOptimizations => {
+            if !snapshot.fso_globally_disabled {
+                return Err(
+                    "Fullscreen Optimizations are not globally disabled in GameConfigStore"
+                        .to_string(),
+                );
             }
             Ok(())
         }

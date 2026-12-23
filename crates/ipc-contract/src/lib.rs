@@ -46,6 +46,10 @@ pub const KNOWN_ACTION_KEYS: &[&str] = &[
     "hdd",
     "mmcss",
     "tcp",
+    "memory",
+    "powerthrottle",
+    "tdr",
+    "fso",
 ];
 
 /// Validation and framing errors for IPC messages.
@@ -285,6 +289,10 @@ impl OptimizationPreset {
                     | ActionOp::DisableUsbSelectiveSuspendOnAudioHub { .. }
                     | ActionOp::SetMultimediaNetworkThrottling { .. }
                     | ActionOp::RepairTcpAutoTuningToNormal
+                    | ActionOp::RepairMemoryManagementDefaults
+                    | ActionOp::RepairPowerThrottlingOverride
+                    | ActionOp::RepairGpuTdrDisabled
+                    | ActionOp::RepairFullscreenOptimizations
             ),
             Self::StorageHealth => matches!(
                 op,
@@ -330,6 +338,10 @@ pub enum ActionOp {
     ExtendHddSpinDownTimeout { minutes: u32 },
     SetMultimediaNetworkThrottling { throttling_index: u32 },
     RepairTcpAutoTuningToNormal,
+    RepairMemoryManagementDefaults,
+    RepairPowerThrottlingOverride,
+    RepairGpuTdrDisabled,
+    RepairFullscreenOptimizations,
 }
 
 impl ActionOp {
@@ -351,6 +363,10 @@ impl ActionOp {
             Self::ExtendHddSpinDownTimeout { .. } => "hdd",
             Self::SetMultimediaNetworkThrottling { .. } => "mmcss",
             Self::RepairTcpAutoTuningToNormal => "tcp",
+            Self::RepairMemoryManagementDefaults => "memory",
+            Self::RepairPowerThrottlingOverride => "powerthrottle",
+            Self::RepairGpuTdrDisabled => "tdr",
+            Self::RepairFullscreenOptimizations => "fso",
         }
     }
 
@@ -371,7 +387,11 @@ impl ActionOp {
             | Self::RepairSsdTrim { .. }
             | Self::ExtendHddSpinDownTimeout { .. }
             | Self::SetMultimediaNetworkThrottling { .. }
-            | Self::RepairTcpAutoTuningToNormal => ActionCategory::NaturalBuildTune,
+            | Self::RepairTcpAutoTuningToNormal
+            | Self::RepairMemoryManagementDefaults
+            | Self::RepairPowerThrottlingOverride
+            | Self::RepairGpuTdrDisabled
+            | Self::RepairFullscreenOptimizations => ActionCategory::NaturalBuildTune,
         }
     }
 
@@ -399,6 +419,7 @@ impl ActionOp {
                 | Self::DisableWindowsTipsAndSuggestions
                 | Self::DisableStartMenuWebSearch
                 | Self::EnsureWindowsGameModeEnabled
+                | Self::RepairFullscreenOptimizations
         )
     }
 
@@ -455,6 +476,18 @@ impl ActionOp {
             Self::RepairTcpAutoTuningToNormal => {
                 "制限されていた通信速度の自動調整（TCP自動チューニング）を標準へ戻す".to_string()
             }
+            Self::RepairMemoryManagementDefaults => {
+                "メモリ圧迫や終了遅延を招く逆効果なメモリ管理設定を標準へ戻す".to_string()
+            }
+            Self::RepairPowerThrottlingOverride => {
+                "CPUコア振り分けを妨げる電力スロットリング強制無効化を解除する".to_string()
+            }
+            Self::RepairGpuTdrDisabled => {
+                "無効化されていたGPUハング自動復旧（TDR）を標準へ戻す".to_string()
+            }
+            Self::RepairFullscreenOptimizations => {
+                "一括無効化されていたフルスクリーン最適化（FSO）を標準へ戻す".to_string()
+            }
         }
     }
 
@@ -504,6 +537,18 @@ impl ActionOp {
             Self::RepairTcpAutoTuningToNormal => {
                 "Windows本来の通信ウィンドウ自動調整（normal）へ戻し、配信や大容量ダウンロードの速度低下を直す。"
             }
+            Self::RepairMemoryManagementDefaults => {
+                "DisablePagingExecutive・LargeSystemCache・ClearPageFileAtShutdown の逆効果な強制値を0へ戻し、RAM圧迫やシャットダウン遅延を防ぐ。"
+            }
+            Self::RepairPowerThrottlingOverride => {
+                "PowerThrottlingOff の強制無効を解除し、Intel P/Eコアの自動振り分けと省電力オフロードを正常に戻す。"
+            }
+            Self::RepairGpuTdrDisabled => {
+                "TdrLevel = 0 を解除し、GPUドライバが一時停止した際にPC全体が復旧不能なフリーズへ陥るのを防ぐ。"
+            }
+            Self::RepairFullscreenOptimizations => {
+                "旧世代のフルスクリーン最適化一括無効を解除し、Windows 11の低遅延表示やAlt+Tab切り替えを正常化する。"
+            }
         }
     }
 
@@ -522,7 +567,11 @@ impl ActionOp {
             | Self::EnsureWindowsGameModeEnabled
             | Self::EnableHagsForHighVramGpu
             | Self::SetMultimediaNetworkThrottling { .. }
-            | Self::RepairTcpAutoTuningToNormal => Ok(()),
+            | Self::RepairTcpAutoTuningToNormal
+            | Self::RepairMemoryManagementDefaults
+            | Self::RepairPowerThrottlingOverride
+            | Self::RepairGpuTdrDisabled
+            | Self::RepairFullscreenOptimizations => Ok(()),
             Self::DisableUsbSelectiveSuspendOnAudioHub { hub_instance_id } => {
                 if is_valid_usb_instance_id(hub_instance_id) {
                     Ok(())
@@ -584,6 +633,10 @@ impl ActionOp {
                 format!("SetMultimediaNetworkThrottling({throttling_index})")
             }
             Self::RepairTcpAutoTuningToNormal => "RepairTcpAutoTuningToNormal".to_string(),
+            Self::RepairMemoryManagementDefaults => "RepairMemoryManagementDefaults".to_string(),
+            Self::RepairPowerThrottlingOverride => "RepairPowerThrottlingOverride".to_string(),
+            Self::RepairGpuTdrDisabled => "RepairGpuTdrDisabled".to_string(),
+            Self::RepairFullscreenOptimizations => "RepairFullscreenOptimizations".to_string(),
         }
     }
 }
@@ -659,6 +712,8 @@ pub struct SystemBaselineSnapshot {
     pub pending_usb_selective_suspend_count: usize,
     pub tcp_autotuning_level: String,
     pub mmcss_network_throttling_index: Option<u32>,
+    #[serde(default)]
+    pub counterproductive_registry_issue_count: usize,
     pub reclaimable_temp_bytes: u64,
     pub reclaimable_temp_count: usize,
     pub available_ram_mb: u64,
@@ -949,6 +1004,10 @@ mod tests {
                     throttling_index: 30,
                 },
                 ActionOp::RepairTcpAutoTuningToNormal,
+                ActionOp::RepairMemoryManagementDefaults,
+                ActionOp::RepairPowerThrottlingOverride,
+                ActionOp::RepairGpuTdrDisabled,
+                ActionOp::RepairFullscreenOptimizations,
                 ActionOp::CleanExpiredSafeTemp { min_age_hours: 72 },
             ],
         }
@@ -987,6 +1046,7 @@ mod tests {
                 ActionOp::DisableWindowsTipsAndSuggestions,
                 ActionOp::DisableStartMenuWebSearch,
                 ActionOp::EnsureWindowsGameModeEnabled,
+                ActionOp::RepairFullscreenOptimizations,
             ],
         };
         assert!(!user_only_plan.requires_elevation());

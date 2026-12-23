@@ -18,15 +18,18 @@ use rule_engine::hardware_match::{
 use crate::mutations::{
     REG_SUBKEY_BACKGROUND_APPS, REG_SUBKEY_CONTENT_DELIVERY, REG_SUBKEY_EXPLORER_ADVANCED,
     REG_SUBKEY_GAME_CONFIG_STORE, REG_SUBKEY_GAMEBAR, REG_SUBKEY_GAMEDVR,
-    REG_SUBKEY_GRAPHICS_DRIVERS, REG_SUBKEY_MMCSS_PROFILE, REG_SUBKEY_PERSONALIZE,
-    REG_SUBKEY_SEARCH, REG_VAL_ALLOW_AUTO_GAMEMODE, REG_VAL_APP_CAPTURE_ENABLED,
-    REG_VAL_AUTO_GAMEMODE_ENABLED, REG_VAL_BG_APP_GLOBAL_TOGGLE, REG_VAL_BING_SEARCH_ENABLED,
-    REG_VAL_ENABLE_TRANSPARENCY, REG_VAL_GAMEDVR_ENABLED, REG_VAL_GLOBAL_USER_DISABLED,
-    REG_VAL_HISTORICAL_CAPTURE_ENABLED, REG_VAL_HWSCH_MODE, REG_VAL_NETWORK_THROTTLING_INDEX,
+    REG_SUBKEY_GRAPHICS_DRIVERS, REG_SUBKEY_MEMORY_MANAGEMENT, REG_SUBKEY_MMCSS_PROFILE,
+    REG_SUBKEY_PERSONALIZE, REG_SUBKEY_POWER_THROTTLING, REG_SUBKEY_SEARCH,
+    REG_VAL_ALLOW_AUTO_GAMEMODE, REG_VAL_APP_CAPTURE_ENABLED, REG_VAL_AUTO_GAMEMODE_ENABLED,
+    REG_VAL_BG_APP_GLOBAL_TOGGLE, REG_VAL_BING_SEARCH_ENABLED, REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN,
+    REG_VAL_DISABLE_PAGING_EXECUTIVE, REG_VAL_ENABLE_TRANSPARENCY, REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+    REG_VAL_GAMEDVR_ENABLED, REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE, REG_VAL_GLOBAL_USER_DISABLED,
+    REG_VAL_HISTORICAL_CAPTURE_ENABLED, REG_VAL_HWSCH_MODE, REG_VAL_LARGE_SYSTEM_CACHE,
+    REG_VAL_NETWORK_THROTTLING_INDEX, REG_VAL_POWER_THROTTLING_OFF,
     REG_VAL_SHOW_SYNC_PROVIDER_NOTIFICATIONS, REG_VAL_SOFT_LANDING_ENABLED,
-    REG_VAL_SYSTEM_PANE_SUGGESTIONS, REG_VAL_TIPS_SUBSCRIBED_338389, find_latest_journal_in_dir,
-    list_journals_in_dirs, mark_journal_rolled_back_in_dirs, read_journal_file,
-    select_latest_active_journal, write_journal_file_atomic,
+    REG_VAL_SYSTEM_PANE_SUGGESTIONS, REG_VAL_TDR_LEVEL, REG_VAL_TIPS_SUBSCRIBED_338389,
+    find_latest_journal_in_dir, list_journals_in_dirs, mark_journal_rolled_back_in_dirs,
+    read_journal_file, select_latest_active_journal, write_journal_file_atomic,
 };
 use crate::{OpOutcome, PlatformBackend, PlatformError};
 
@@ -127,6 +130,12 @@ impl SimulatedWindowsBackend {
             game_mode_enabled: false,
             tcp_autotuning_level: "disabled".to_string(),
             mmcss_network_throttling_index: Some(0xFFFF_FFFF),
+            memory_disable_paging_executive_enabled: false,
+            memory_large_system_cache_enabled: false,
+            memory_clear_pagefile_at_shutdown_enabled: false,
+            power_throttling_off_enabled: false,
+            gpu_tdr_level: None,
+            fso_globally_disabled: false,
             active_power_scheme_guid: Some(POWER_SCHEME_SAVER_GUID.to_string()),
             active_pcie_lspm_ac: Some(2),
             active_hdd_spindown_ac_seconds: Some(300),
@@ -441,6 +450,58 @@ impl SimulatedWindowsBackend {
             )
             .unwrap_or(1);
         self.hardware.game_mode_enabled = gm1 != 0 && gm2 != 0;
+
+        let fse_mode = self.read_dword(
+            RegHive::Hkcu,
+            REG_SUBKEY_GAME_CONFIG_STORE,
+            REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+        );
+        let honor_fse = self.read_dword(
+            RegHive::Hkcu,
+            REG_SUBKEY_GAME_CONFIG_STORE,
+            REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+        );
+        self.hardware.fso_globally_disabled = fse_mode == Some(2) || honor_fse == Some(1);
+    }
+
+    fn sync_hklm_repair_flags_from_registry(&mut self) {
+        self.hardware.memory_disable_paging_executive_enabled = self
+            .read_dword(
+                RegHive::Hklm,
+                REG_SUBKEY_MEMORY_MANAGEMENT,
+                REG_VAL_DISABLE_PAGING_EXECUTIVE,
+            )
+            .unwrap_or(0)
+            != 0;
+        self.hardware.memory_large_system_cache_enabled = self
+            .read_dword(
+                RegHive::Hklm,
+                REG_SUBKEY_MEMORY_MANAGEMENT,
+                REG_VAL_LARGE_SYSTEM_CACHE,
+            )
+            .unwrap_or(0)
+            != 0;
+        self.hardware.memory_clear_pagefile_at_shutdown_enabled = self
+            .read_dword(
+                RegHive::Hklm,
+                REG_SUBKEY_MEMORY_MANAGEMENT,
+                REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN,
+            )
+            .unwrap_or(0)
+            != 0;
+        self.hardware.power_throttling_off_enabled = self
+            .read_dword(
+                RegHive::Hklm,
+                REG_SUBKEY_POWER_THROTTLING,
+                REG_VAL_POWER_THROTTLING_OFF,
+            )
+            .unwrap_or(0)
+            != 0;
+        self.hardware.gpu_tdr_level = self.read_dword(
+            RegHive::Hklm,
+            REG_SUBKEY_GRAPHICS_DRIVERS,
+            REG_VAL_TDR_LEVEL,
+        );
     }
 
     fn refresh_hardware_view(&self) -> HardwareSnapshot {
@@ -666,6 +727,76 @@ impl PlatformBackend for SimulatedWindowsBackend {
                 vec![UndoEntry::TcpAutoTuningLevel {
                     previous_level: self.tcp_autotuning_level.clone(),
                 }]
+            }
+            ActionOp::RepairMemoryManagementDefaults => {
+                let mut out = Vec::new();
+                for val_name in [
+                    REG_VAL_DISABLE_PAGING_EXECUTIVE,
+                    REG_VAL_LARGE_SYSTEM_CACHE,
+                    REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN,
+                ] {
+                    let prev =
+                        self.read_dword(RegHive::Hklm, REG_SUBKEY_MEMORY_MANAGEMENT, val_name);
+                    if prev.is_some_and(|v| v != 0) {
+                        out.push(UndoEntry::RegistryDword {
+                            hive: RegHive::Hklm,
+                            subkey: REG_SUBKEY_MEMORY_MANAGEMENT.to_string(),
+                            value_name: val_name.to_string(),
+                            previous: prev,
+                        });
+                    }
+                }
+                out
+            }
+            ActionOp::RepairPowerThrottlingOverride => vec![UndoEntry::RegistryDword {
+                hive: RegHive::Hklm,
+                subkey: REG_SUBKEY_POWER_THROTTLING.to_string(),
+                value_name: REG_VAL_POWER_THROTTLING_OFF.to_string(),
+                previous: self.read_dword(
+                    RegHive::Hklm,
+                    REG_SUBKEY_POWER_THROTTLING,
+                    REG_VAL_POWER_THROTTLING_OFF,
+                ),
+            }],
+            ActionOp::RepairGpuTdrDisabled => vec![UndoEntry::RegistryDword {
+                hive: RegHive::Hklm,
+                subkey: REG_SUBKEY_GRAPHICS_DRIVERS.to_string(),
+                value_name: REG_VAL_TDR_LEVEL.to_string(),
+                previous: self.read_dword(
+                    RegHive::Hklm,
+                    REG_SUBKEY_GRAPHICS_DRIVERS,
+                    REG_VAL_TDR_LEVEL,
+                ),
+            }],
+            ActionOp::RepairFullscreenOptimizations => {
+                let mut out = Vec::new();
+                let fse_mode = self.read_dword(
+                    RegHive::Hkcu,
+                    REG_SUBKEY_GAME_CONFIG_STORE,
+                    REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+                );
+                if fse_mode == Some(2) {
+                    out.push(UndoEntry::RegistryDword {
+                        hive: RegHive::Hkcu,
+                        subkey: REG_SUBKEY_GAME_CONFIG_STORE.to_string(),
+                        value_name: REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE.to_string(),
+                        previous: fse_mode,
+                    });
+                }
+                let honor_fse = self.read_dword(
+                    RegHive::Hkcu,
+                    REG_SUBKEY_GAME_CONFIG_STORE,
+                    REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+                );
+                if honor_fse == Some(1) {
+                    out.push(UndoEntry::RegistryDword {
+                        hive: RegHive::Hkcu,
+                        subkey: REG_SUBKEY_GAME_CONFIG_STORE.to_string(),
+                        value_name: REG_VAL_GAMEDVR_DXGI_HONOR_FSE.to_string(),
+                        previous: honor_fse,
+                    });
+                }
+                out
             }
             ActionOp::CleanExpiredSafeTemp { .. } => Vec::new(),
         };
@@ -958,6 +1089,93 @@ impl PlatformBackend for SimulatedWindowsBackend {
                     freed_bytes: 0,
                 })
             }
+            ActionOp::RepairMemoryManagementDefaults => {
+                for val_name in [
+                    REG_VAL_DISABLE_PAGING_EXECUTIVE,
+                    REG_VAL_LARGE_SYSTEM_CACHE,
+                    REG_VAL_CLEAR_PAGEFILE_AT_SHUTDOWN,
+                ] {
+                    if self
+                        .read_dword(RegHive::Hklm, REG_SUBKEY_MEMORY_MANAGEMENT, val_name)
+                        .is_some_and(|v| v != 0)
+                    {
+                        self.write_dword(
+                            RegHive::Hklm,
+                            REG_SUBKEY_MEMORY_MANAGEMENT,
+                            val_name,
+                            Some(0),
+                        );
+                    }
+                }
+                self.sync_hklm_repair_flags_from_registry();
+                Ok(OpOutcome {
+                    summary: "Restored impaired Memory Management registry flags to Windows default 0"
+                        .to_string(),
+                    freed_bytes: 0,
+                })
+            }
+            ActionOp::RepairPowerThrottlingOverride => {
+                self.write_dword(
+                    RegHive::Hklm,
+                    REG_SUBKEY_POWER_THROTTLING,
+                    REG_VAL_POWER_THROTTLING_OFF,
+                    None,
+                );
+                self.sync_hklm_repair_flags_from_registry();
+                Ok(OpOutcome {
+                    summary: "Removed PowerThrottlingOff override to restore Windows scheduler throttling"
+                        .to_string(),
+                    freed_bytes: 0,
+                })
+            }
+            ActionOp::RepairGpuTdrDisabled => {
+                self.write_dword(
+                    RegHive::Hklm,
+                    REG_SUBKEY_GRAPHICS_DRIVERS,
+                    REG_VAL_TDR_LEVEL,
+                    None,
+                );
+                self.sync_hklm_repair_flags_from_registry();
+                Ok(OpOutcome {
+                    summary: "Removed TdrLevel=0 override to restore GPU Timeout Detection and Recovery"
+                        .to_string(),
+                    freed_bytes: 0,
+                })
+            }
+            ActionOp::RepairFullscreenOptimizations => {
+                if self.read_dword(
+                    RegHive::Hkcu,
+                    REG_SUBKEY_GAME_CONFIG_STORE,
+                    REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+                ) == Some(2)
+                {
+                    self.write_dword(
+                        RegHive::Hkcu,
+                        REG_SUBKEY_GAME_CONFIG_STORE,
+                        REG_VAL_GAMEDVR_FSE_BEHAVIOR_MODE,
+                        Some(0),
+                    );
+                }
+                if self.read_dword(
+                    RegHive::Hkcu,
+                    REG_SUBKEY_GAME_CONFIG_STORE,
+                    REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+                ) == Some(1)
+                {
+                    self.write_dword(
+                        RegHive::Hkcu,
+                        REG_SUBKEY_GAME_CONFIG_STORE,
+                        REG_VAL_GAMEDVR_DXGI_HONOR_FSE,
+                        Some(0),
+                    );
+                }
+                self.sync_hkcu_flags_from_registry();
+                Ok(OpOutcome {
+                    summary: "Restored global Fullscreen Optimizations in GameConfigStore"
+                        .to_string(),
+                    freed_bytes: 0,
+                })
+            }
             ActionOp::CleanExpiredSafeTemp { min_age_hours } => {
                 let freed = self.recycle_safe_temp_files(*min_age_hours)?;
                 Ok(OpOutcome {
@@ -990,6 +1208,9 @@ impl PlatformBackend for SimulatedWindowsBackend {
                     && value_name == REG_VAL_NETWORK_THROTTLING_INDEX
                 {
                     self.hardware.mmcss_network_throttling_index = *previous;
+                }
+                if *hive == RegHive::Hklm {
+                    self.sync_hklm_repair_flags_from_registry();
                 }
                 Ok(())
             }

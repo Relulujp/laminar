@@ -75,6 +75,12 @@ mod tests {
             game_mode_enabled: false,
             tcp_autotuning_level: "disabled".to_string(),
             mmcss_network_throttling_index: Some(0xFFFF_FFFF),
+            memory_disable_paging_executive_enabled: false,
+            memory_large_system_cache_enabled: false,
+            memory_clear_pagefile_at_shutdown_enabled: false,
+            power_throttling_off_enabled: false,
+            gpu_tdr_level: None,
+            fso_globally_disabled: false,
             active_power_scheme_guid: Some("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c".to_string()),
             active_pcie_lspm_ac: Some(2),
             active_hdd_spindown_ac_seconds: Some(1200),
@@ -170,6 +176,12 @@ mod tests {
             game_mode_enabled: true,
             tcp_autotuning_level: "normal".to_string(),
             mmcss_network_throttling_index: None,
+            memory_disable_paging_executive_enabled: false,
+            memory_large_system_cache_enabled: false,
+            memory_clear_pagefile_at_shutdown_enabled: false,
+            power_throttling_off_enabled: false,
+            gpu_tdr_level: None,
+            fso_globally_disabled: false,
             active_power_scheme_guid: Some("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c".to_string()),
             active_pcie_lspm_ac: Some(0),
             active_hdd_spindown_ac_seconds: None,
@@ -235,6 +247,12 @@ mod tests {
             game_mode_enabled: true,
             tcp_autotuning_level: "normal".to_string(),
             mmcss_network_throttling_index: None,
+            memory_disable_paging_executive_enabled: false,
+            memory_large_system_cache_enabled: false,
+            memory_clear_pagefile_at_shutdown_enabled: false,
+            power_throttling_off_enabled: false,
+            gpu_tdr_level: None,
+            fso_globally_disabled: false,
             active_power_scheme_guid: Some(NATURAL_BALANCED_SCHEME_GUID.to_string()),
             active_pcie_lspm_ac: Some(1),
             active_hdd_spindown_ac_seconds: None,
@@ -303,6 +321,12 @@ mod tests {
             game_mode_enabled: true,
             tcp_autotuning_level: "normal".to_string(),
             mmcss_network_throttling_index: None,
+            memory_disable_paging_executive_enabled: false,
+            memory_large_system_cache_enabled: false,
+            memory_clear_pagefile_at_shutdown_enabled: false,
+            power_throttling_off_enabled: false,
+            gpu_tdr_level: None,
+            fso_globally_disabled: false,
             active_power_scheme_guid: Some(NATURAL_BALANCED_SCHEME_GUID.to_string()),
             active_pcie_lspm_ac: None,
             active_hdd_spindown_ac_seconds: Some(600),
@@ -385,6 +409,12 @@ mod tests {
             game_mode_enabled: true,
             tcp_autotuning_level: "normal".to_string(),
             mmcss_network_throttling_index: None,
+            memory_disable_paging_executive_enabled: false,
+            memory_large_system_cache_enabled: false,
+            memory_clear_pagefile_at_shutdown_enabled: false,
+            power_throttling_off_enabled: false,
+            gpu_tdr_level: None,
+            fso_globally_disabled: false,
             active_power_scheme_guid: Some(NATURAL_BALANCED_SCHEME_GUID.to_string()),
             active_pcie_lspm_ac: Some(0),
             active_hdd_spindown_ac_seconds: Some(0),
@@ -434,5 +464,71 @@ mod tests {
             .unwrap_or_else(|| unreachable!("expected win plan"))
             .operations;
         assert_eq!(win_ops.len(), 5);
+    }
+
+    #[test]
+    fn scenario_g_counterproductive_registry_repairs_trigger_only_when_impaired_and_fso_stays_zero_uac() {
+        let mut healthy = ryzen_x3d_creator_workstation();
+        healthy.game_dvr_background_capture_enabled = false;
+        healthy.background_uwp_apps_enabled = false;
+        healthy.desktop_transparency_enabled = false;
+        healthy.windows_tips_enabled = false;
+        healthy.start_menu_web_search_enabled = false;
+        healthy.game_mode_enabled = true;
+        healthy.tcp_autotuning_level = "normal".to_string();
+        healthy.mmcss_network_throttling_index = None;
+        healthy.active_power_scheme_guid = Some(NATURAL_BALANCED_SCHEME_GUID.to_string());
+        healthy.active_pcie_lspm_ac = Some(0);
+        healthy.active_hdd_spindown_ac_seconds = Some(0);
+        healthy.usb_audio_hub_ids.clear();
+        healthy.disks[0].trim_disabled = false;
+        healthy.reclaimable_temp_count = 0;
+        healthy.reclaimable_temp_bytes = 0;
+
+        // Healthy defaults must NOT propose any of the 4 registry repairs.
+        assert_eq!(build_safe_execution_plan(&healthy, "tx-reg-healthy").execution_plan, None);
+        assert!(allow_operation(&ActionOp::RepairMemoryManagementDefaults, &healthy).is_err());
+        assert!(allow_operation(&ActionOp::RepairPowerThrottlingOverride, &healthy).is_err());
+        assert!(allow_operation(&ActionOp::RepairGpuTdrDisabled, &healthy).is_err());
+        assert!(allow_operation(&ActionOp::RepairFullscreenOptimizations, &healthy).is_err());
+
+        // Non-zero TdrLevel (e.g. default 3) must remain untouched.
+        healthy.gpu_tdr_level = Some(3);
+        assert!(allow_operation(&ActionOp::RepairGpuTdrDisabled, &healthy).is_err());
+
+        // Inject all 4 counterproductive registry states.
+        let mut impaired = healthy;
+        impaired.memory_disable_paging_executive_enabled = true;
+        impaired.power_throttling_off_enabled = true;
+        impaired.gpu_tdr_level = Some(0);
+        impaired.fso_globally_disabled = true;
+
+        let evaluated = build_safe_execution_plan(&impaired, "tx-reg-impaired");
+        assert!(evaluated.requires_elevation);
+        let ops = evaluated
+            .execution_plan
+            .unwrap_or_else(|| unreachable!("expected repair plan"))
+            .operations;
+        assert_eq!(ops.len(), 4);
+        assert!(ops.contains(&ActionOp::RepairMemoryManagementDefaults));
+        assert!(ops.contains(&ActionOp::RepairPowerThrottlingOverride));
+        assert!(ops.contains(&ActionOp::RepairGpuTdrDisabled));
+        assert!(ops.contains(&ActionOp::RepairFullscreenOptimizations));
+
+        // Zero-UAC preset must include FSO repair without requiring elevation.
+        let quick = build_filtered_execution_plan(
+            &impaired,
+            "tx-reg-fso-only",
+            &PlanFilter {
+                preset: OptimizationPreset::QuickHygieneNoUac,
+                ..PlanFilter::default()
+            },
+        );
+        assert!(!quick.requires_elevation);
+        let quick_ops = quick
+            .execution_plan
+            .unwrap_or_else(|| unreachable!("expected FSO quick plan"))
+            .operations;
+        assert_eq!(quick_ops, vec![ActionOp::RepairFullscreenOptimizations]);
     }
 }
