@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Relulu.jp Laminar v1.0 — 1-command Windows release builder, zero-scatter ZIP packager & Defender verifier.
