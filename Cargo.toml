@@ -30,7 +30,7 @@ elevated-worker = { path = "crates/elevated-worker" }
 # Preserve standard PE symbol/unwind structure to avoid packed/stripped ML false positives in Windows Defender.
 [profile.release]
 lto = "thin"
-codegen-units = 1
+codegen-units = 16
 strip = "none"
 panic = "unwind"
 trim-paths = "object"

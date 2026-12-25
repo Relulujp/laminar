@@ -32,6 +32,7 @@ tauri = { version = "2.2", features = [], optional = true }
 
 [profile.release]
 lto = "thin"
-codegen-units = 1
+codegen-units = 16
 strip = "none"
 panic = "unwind"
+trim-paths = "object"
