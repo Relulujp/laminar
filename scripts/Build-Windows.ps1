@@ -157,7 +157,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'cargo tauri build failed' }
     } else {
         Write-Host '[2/3] cargo-tauri not installed; building portable Windows Tauri desktop start.exe...'
-        cargo build --release --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+        cargo build --release --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --target x86_64-pc-windows-msvc
         if ($LASTEXITCODE -ne 0) { throw 'src-tauri start.exe build failed' }
     }
 
