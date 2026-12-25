@@ -461,6 +461,46 @@ pub mod win32 {
         }
     }
 
+    const CP_SHIFT_JIS: u32 = 932;
+    const MB_ERR_INVALID_CHARS: u32 = 0x0000_0008;
+
+    fn decode_with_codepage(raw: &[u8], byte_len: i32, cp: u32, flags: u32) -> Option<String> {
+        if cp == 0 {
+            return None;
+        }
+        // SAFETY: Queries required UTF-16 output length for `raw`.
+        let needed =
+            unsafe { MultiByteToWideChar(cp, flags, raw.as_ptr(), byte_len, ptr::null_mut(), 0) };
+        let needed_usize = usize::try_from(needed).ok()?;
+        if needed_usize == 0 {
+            return None;
+        }
+        let mut wide = vec![0_u16; needed_usize];
+        // SAFETY: `wide` is allocated to `needed` UTF-16 code units.
+        let written = unsafe {
+            MultiByteToWideChar(cp, flags, raw.as_ptr(), byte_len, wide.as_mut_ptr(), needed)
+        };
+        let written_usize = usize::try_from(written).ok()?;
+        if written_usize == 0 {
+            return None;
+        }
+        Some(String::from_utf16_lossy(
+            &wide[..written_usize.min(wide.len())],
+        ))
+    }
+
+    fn contains_japanese_script(s: &str) -> bool {
+        s.chars().any(|c| {
+            matches!(
+                c,
+                '\u{3040}'..='\u{309F}'
+                    | '\u{30A0}'..='\u{30FF}'
+                    | '\u{4E00}'..='\u{9FFF}'
+                    | '\u{FF66}'..='\u{FF9F}'
+            )
+        })
+    }
+
     /// Decodes console stdout/stderr bytes using UTF-8 first, then falling back to the active
     /// Windows OEM / ANSI codepage (`CP932` on Japanese Windows) via `MultiByteToWideChar`.
     pub fn decode_console_bytes_windows(raw: &[u8]) -> String {
@@ -476,28 +516,17 @@ pub mod win32 {
 
         // SAFETY: Queries current OEM and ANSI codepages from kernel32.
         let (oem_cp, acp) = unsafe { (GetOEMCP(), GetACP()) };
+        if oem_cp != CP_SHIFT_JIS
+            && acp != CP_SHIFT_JIS
+            && let Some(decoded) =
+                decode_with_codepage(raw, byte_len, CP_SHIFT_JIS, MB_ERR_INVALID_CHARS)
+            && contains_japanese_script(&decoded)
+        {
+            return decoded;
+        }
         for cp in [oem_cp, acp] {
-            if cp == 0 {
-                continue;
-            }
-            // SAFETY: Queries required UTF-16 output length for `raw`.
-            let needed =
-                unsafe { MultiByteToWideChar(cp, 0, raw.as_ptr(), byte_len, ptr::null_mut(), 0) };
-            let Ok(needed_usize) = usize::try_from(needed) else {
-                continue;
-            };
-            if needed_usize == 0 {
-                continue;
-            }
-            let mut wide = vec![0_u16; needed_usize];
-            // SAFETY: `wide` is allocated to `needed` UTF-16 code units.
-            let written = unsafe {
-                MultiByteToWideChar(cp, 0, raw.as_ptr(), byte_len, wide.as_mut_ptr(), needed)
-            };
-            if let Ok(written_usize) = usize::try_from(written)
-                && written_usize > 0
-            {
-                return String::from_utf16_lossy(&wide[..written_usize.min(wide.len())]);
+            if let Some(decoded) = decode_with_codepage(raw, byte_len, cp, 0) {
+                return decoded;
             }
         }
         String::from_utf8_lossy(raw).into_owned()

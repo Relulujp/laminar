@@ -6,6 +6,10 @@ on:
     tags:
       - "v*"
 
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
 permissions:
   contents: write
   id-token: write
@@ -14,6 +18,7 @@ jobs:
   build-windows:
     runs-on: windows-latest
     env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
       AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
       AZURE_TRUSTED_SIGNING_ACCOUNT: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
       AZURE_TRUSTED_SIGNING_PROFILE: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
@@ -27,17 +32,32 @@ jobs:
           targets: x86_64-pc-windows-msvc
           components: clippy
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: ${{ hashFiles('src-tauri/Cargo.lock') }}
+
       - name: Run workspace, CLI, and Tauri unit and transactional integration tests
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           $env:RUSTFLAGS = "-D warnings"
           cargo test --workspace --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy --workspace --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --manifest-path src-tauri/Cargo.toml --no-default-features
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build Windows portable Tauri v2 WebView2 Desktop GUI (start.exe)
         run: |
-          npx --yes @tauri-apps/cli@^2.0.0 build --no-bundle --target x86_64-pc-windows-msvc
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo build --release --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Sign Tauri Desktop GUI start.exe when Azure Trusted Signing is configured
         if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
@@ -46,7 +66,7 @@ jobs:
           endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
           trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
-          files-folder: src-tauri/target/x86_64-pc-windows-msvc/release
+          files-folder: target/x86_64-pc-windows-msvc/release
           files-folder-filter: exe
           files-folder-depth: 1
           file-digest: SHA256
@@ -55,6 +75,8 @@ jobs:
 
       - name: Package Windows-only WebView2 Desktop GUI zero-scatter portable ZIP
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
 
@@ -88,12 +110,12 @@ jobs:
           }
 
           $guiExe = @(
+            "target/x86_64-pc-windows-msvc/release/start.exe",
             "src-tauri/target/x86_64-pc-windows-msvc/release/start.exe",
-            "src-tauri/target/x86_64-pc-windows-msvc/release/Laminar.exe",
-            "target/x86_64-pc-windows-msvc/release/start.exe"
+            "src-tauri/target/x86_64-pc-windows-msvc/release/Laminar.exe"
           ) | Where-Object { Test-Path $_ } | Select-Object -First 1
           if ($null -eq $guiExe) {
-            throw "Tauri WebView2 GUI start.exe not found after tauri build"
+            throw "Tauri WebView2 GUI start.exe not found after cargo release build"
           }
           Build-CleanZip $guiExe "release-assets/Laminar-v1.0.0-windows-x64.zip" "Windows Portable Edition"
 
