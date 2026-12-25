@@ -35,8 +35,7 @@ jobs:
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: ". -> target"
-          key: ${{ hashFiles('src-tauri/Cargo.lock') }}
+          workspaces: "src-tauri -> ../target"
 
       - name: Run workspace, CLI, and Tauri unit and transactional integration tests
         run: |
@@ -56,7 +55,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $true
-          cargo build --release --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+          cargo build --release --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc --features tauri/custom-protocol
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Sign Tauri Desktop GUI start.exe when Azure Trusted Signing is configured

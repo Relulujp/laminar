@@ -489,16 +489,10 @@ pub mod win32 {
         ))
     }
 
-    fn contains_japanese_script(s: &str) -> bool {
-        s.chars().any(|c| {
-            matches!(
-                c,
-                '\u{3040}'..='\u{309F}'
-                    | '\u{30A0}'..='\u{30FF}'
-                    | '\u{4E00}'..='\u{9FFF}'
-                    | '\u{FF66}'..='\u{FF9F}'
-            )
-        })
+    /// Strictly decodes known Japanese `CP932` console output bytes via `MultiByteToWideChar`.
+    pub fn decode_console_bytes_cp932_windows(raw: &[u8]) -> Option<String> {
+        let byte_len = i32::try_from(raw.len()).ok()?;
+        decode_with_codepage(raw, byte_len, CP_SHIFT_JIS, MB_ERR_INVALID_CHARS)
     }
 
     /// Decodes console stdout/stderr bytes using UTF-8 first, then falling back to the active
@@ -516,14 +510,6 @@ pub mod win32 {
 
         // SAFETY: Queries current OEM and ANSI codepages from kernel32.
         let (oem_cp, acp) = unsafe { (GetOEMCP(), GetACP()) };
-        if oem_cp != CP_SHIFT_JIS
-            && acp != CP_SHIFT_JIS
-            && let Some(decoded) =
-                decode_with_codepage(raw, byte_len, CP_SHIFT_JIS, MB_ERR_INVALID_CHARS)
-            && contains_japanese_script(&decoded)
-        {
-            return decoded;
-        }
         for cp in [oem_cp, acp] {
             if let Some(decoded) = decode_with_codepage(raw, byte_len, cp, 0) {
                 return decoded;

@@ -90,6 +90,15 @@ pub fn decode_console_stdout_lossy(raw: &[u8]) -> String {
 
     #[cfg(target_os = "windows")]
     {
+        const CP932_AUTOTUNING_SIGNATURE: &[u8] =
+            b"\x8e\xa9\x93\xae\x83\x60\x83\x85\x81\x5b\x83\x6a\x83\x93\x83\x4f";
+        if raw
+            .windows(CP932_AUTOTUNING_SIGNATURE.len())
+            .any(|w| w == CP932_AUTOTUNING_SIGNATURE)
+            && let Some(decoded) = crate::mutations::win32::decode_console_bytes_cp932_windows(raw)
+        {
+            return decoded;
+        }
         crate::mutations::win32::decode_console_bytes_windows(raw)
     }
 
