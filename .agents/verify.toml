@@ -1,0 +1,4 @@
+repo = "Relulujp/laminar"
+default_branch = "main"
+cloud_plane = "linux-x86_64"
+entrypoint = "bash scripts/cloud-verify.sh"
