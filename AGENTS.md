@@ -21,7 +21,7 @@ The UI script mocks `window.__TAURI_INTERNALS__.invoke` and mirrors it to `windo
 - Keep Laminar offline with zero telemetry and zero external network requests.
 - Keep Laminar zero-resident with no background services and no startup registration.
 - Do not touch Microsoft Defender, Windows Security, firewall rules, `SOFTWARE\Policies`, or `UCPD.sys` protected keys.
-- Preserve `#![forbid(unsafe_code)]`, `#![deny(clippy::unwrap_used)]`, and `-D warnings` cleanliness across Rust crates.
+- Preserve `#![forbid(unsafe_code)]` in `ipc-contract`, `rule-engine`, `elevated-worker`, `optimizer-cli`, and `src-tauri`. Keep `#![deny(unsafe_op_in_unsafe_fn)]` in `crates/win-platform/src/lib.rs` with Win32/COM `unsafe` isolated under `#[cfg(target_os = "windows")]`, and keep `#![deny(clippy::unwrap_used)]` and `-D warnings` cleanliness across Rust crates.
 - Keep `strip = "none"`, `panic = "unwind"`, and `trim-paths = "object"` in release profiles to avoid Windows Defender false positives.
 - Preserve the four-layer creator safety fence (active apps, protected services, creative extensions and app dirs, temp age floor >= 24 hours).
 - Record original values in the rollback journal before every mutation and route temp deletion to the Recycle Bin.

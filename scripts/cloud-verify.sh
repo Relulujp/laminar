@@ -18,7 +18,8 @@ echo "[laminar] Step 4/6: cargo clippy --manifest-path src-tauri/Cargo.toml --no
 cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --all-targets -- -D warnings
 
 echo "[laminar] Step 5/6: cross-target check (x86_64-pc-windows-gnu)"
-if ! rustup target list --installed | grep -q '^x86_64-pc-windows-gnu$'; then
+installed_targets="$(rustup target list --installed)"
+if ! printf '%s\n' "${installed_targets}" | grep -qx 'x86_64-pc-windows-gnu'; then
   rustup target add x86_64-pc-windows-gnu
 fi
 cargo check --workspace --target x86_64-pc-windows-gnu

@@ -89,7 +89,15 @@ function launchChrome(userDataDir) {
     const timer = setTimeout(() => {
       if (!settled) {
         settled = true;
-        proc.kill("SIGKILL");
+        try {
+          process.kill(-proc.pid, "SIGKILL");
+        } catch {
+          try {
+            proc.kill("SIGKILL");
+          } catch {
+            // Process may have already exited.
+          }
+        }
         reject(new Error(`Timed out waiting for Chrome DevTools port. stderr:\n${stderr}`));
       }
     }, 15000);
@@ -651,7 +659,7 @@ async function main() {
       if (chromeProc.exitCode === null) {
         const exited = new Promise((resolve) => {
           chromeProc.once("exit", resolve);
-          setTimeout(resolve, 2000);
+          setTimeout(resolve, 2000).unref();
         });
         try {
           process.kill(-chromeProc.pid, "SIGKILL");
