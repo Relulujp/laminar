@@ -106,15 +106,10 @@ fn sha256_file_hex(path: &Path) -> Option<String> {
         0x5be0cd19,
     ];
 
-    for chunk in data.chunks_exact(64) {
+    for chunk in data.as_chunks::<64>().0 {
         let mut w = [0_u32; 64];
-        for (slot, word_bytes) in w.iter_mut().take(16).zip(chunk.chunks_exact(4)) {
-            *slot = u32::from_be_bytes([
-                word_bytes[0],
-                word_bytes[1],
-                word_bytes[2],
-                word_bytes[3],
-            ]);
+        for (slot, word_bytes) in w.iter_mut().take(16).zip(chunk.as_chunks::<4>().0) {
+            *slot = u32::from_be_bytes(*word_bytes);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
